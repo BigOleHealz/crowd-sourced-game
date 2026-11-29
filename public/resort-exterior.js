@@ -225,7 +225,9 @@ export function resortExterior(scene,Batch,panorama){
     if(kind==='jamb'||kind==='stoneBand'){
       // Above the podium the floor spandrels turn dark bronze so the ivory piers read vertical.
       if(p.facade && kind==='stoneBand' && base>26.7 && base<100){box(metal,0x8f6d45,x,mid,z,w,h,d);return;}
-      box(stone,color,x,mid,z,w,h,d);
+      // The Salt Arcade's frame is ivory, matching the tower piers.
+      if(p.facade && z>69.5 && x>-73.6 && base<17){box(stone,0xf0e4cc,x,mid,z,w,h,d);if(kind==='jamb')return;}
+      else box(stone,color,x,mid,z,w,h,d);
       if(kind==='stoneBand' && h>.40 && Math.max(w,d)>1.1){
         box(metal,C.bronze,x,base+h-.09,z,w+.015,.045,d+.015);
       }
