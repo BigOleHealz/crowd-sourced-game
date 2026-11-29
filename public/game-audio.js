@@ -32,6 +32,10 @@ import {isArcadeMelee,meleeAudioTracker,meleeBuffer} from './arcade-melee-feedba
 import {fatalBiteCalls,sharkDefeatSound,sharkStrikeWaterSound} from './shark-defeat-audio.js';
 import {dolphinCalls,dolphinSound} from './dolphin-audio.js';
 import {boatLoop,boatMix} from './boat-audio.js';
+import {placement as spatialPlacement,soundProfile,dopplerFactor,distantBlend,variation,roomImpulse,outdoorImpulse} from './spatial-audio.js';
+import {createSoundBank} from './sound-bank.js';
+import {footstepTracker,footstepSurface} from './footstep-audio.js';
+import {CITY} from './world.js';
 // Each voice is synthesized once per AudioContext and reused for playback.
 const shapes={
   'water-pop':[.23,92,1310,16],'ember-wash':[.20,48,820,11],masonry:[.61,57,850,7.8],settling:[.35,140,1810,15],collapse:[1.8,46,940,4.5],
@@ -132,12 +136,17 @@ function synth(context,name) {
   return buffer;
 }
 
-function placement(listener,yaw,point) {
-  const x=point.x-listener.x,z=point.z-listener.z;
-  const distance=Math.hypot(x,z,point.y-listener.y);
-  return {gain:1/(1+(distance/12)**1.5),
-    pan:Math.max(-.93,Math.min(.93,(x*Math.cos(yaw)+z*Math.sin(yaw))/Math.max(3,distance)))};
+const gunVoice=weapon=>weapon==='turret' || weapon==='yachtGun' ? 'turret' : weapon===2 ? 'sidearm' : weapon===3 ? 'rifle' : 'carbine';
+const bodies=new Set(['player','npc','shark','dolphin','manatee','dog','alligator']);
+const panes=new Set(['glass','vehicleGlass','crystal']);
+// What a round struck, for the impact recording.
+export function bulletSurface(shot){
+  if(shot.injury || bodies.has(shot.hitKind))return 'body';
+  if(panes.has(shot.hitKind))return 'glass';
+  if(shot.hitKind==null || shot.hitKind==='scenery' || shot.hitKind==='insured')return 'ground';
+  return 'metal';
 }
+const placement=(listener,yaw,point,name)=>spatialPlacement(listener,yaw,point,soundProfile(name));
 
 export function createGameAudio(button,slider,level,caption) {
   const action=button.querySelector('#sound-action');
@@ -148,7 +157,7 @@ export function createGameAudio(button,slider,level,caption) {
     if(saved && typeof saved.muted==='boolean' && Number.isFinite(saved.volume))
       settings={muted:saved.muted,volume:Math.max(0,Math.min(1,saved.volume))};
   } catch {}
-  let context,master,limiter,reflection,environmentWorld;
+  let context,master,limiter,roomBus,outdoorBus,bank,environmentWorld;
   let listenerSpace=acousticSpace(null,null);
   let priorSharks,priorManatees;
   let previousDolphins,previousSharkDefeats;
@@ -223,52 +232,84 @@ export function createGameAudio(button,slider,level,caption) {
       limiter=context.createDynamicsCompressor();
       limiter.threshold.value=-12;limiter.ratio.value=5;
       limiter.connect(master);master.connect(context.destination);
-      // A short filtered early reflection shares the same master mute and volume.
-      const echo=context.createDelay(.12),damping=context.createBiquadFilter();
-      echo.delayTime.value=.067;damping.type='lowpass';damping.frequency.value=2400;
-      reflection=context.createGain();reflection.gain.value=0;
-      limiter.connect(echo);echo.connect(damping);damping.connect(reflection);reflection.connect(master);
+      // Two shared reverbs: a hard room for interiors and facade or valley
+      // echoes outdoors. Each voice sends to them by its own distance.
+      const bus=impulse=>{
+        const input=context.createGain(),verb=context.createConvolver();
+        verb.normalize=false;verb.buffer=impulse;input.connect(verb);verb.connect(limiter);
+        return input;
+      };
+      roomBus=bus(roomImpulse(context));outdoorBus=bus(outdoorImpulse(context,CITY));
+      bank=createSoundBank(context);
+      for(const category of ['weapons','impacts','footsteps'])void bank.load(category);
     }
     if(context.state!=='running')context.resume().catch(()=>{});
     if(!recordingsStarted)window.speechSynthesis?.getVoices();
     void loadRecordings();
   }
-  function voice(name,loop=false,variant=0) {
-    const designed=['carbine','sidearm','turret','launch'].includes(name);
+  // The recorded take when its category has loaded, otherwise the synthesized one.
+  function sample(name,loop,variant){
+    const recorded=loop ? bank?.loop(name) : bank?.pick(name,variant);
+    if(recorded)return {buffer:recorded,level:bank.gain(name),recorded:true};
+    const designed=['carbine','sidearm','turret','launch','rifle'].includes(name);
     const dolphin=name.startsWith('dolphin/');
     const key=designed || dolphin ? name+variant : name;
-    if(!buffers.has(key))buffers.set(key,dolphin ? dolphinSound(context,name.slice(8),variant) : designed ? weaponSound(context,name,variant) : synth(context,name));
+    if(!buffers.has(key))buffers.set(key,dolphin ? dolphinSound(context,name.slice(8),variant) :
+      designed ? weaponSound(context,name==='rifle'?'carbine':name,variant) : synth(context,synthAlias[name]??name));
+    return {buffer:buffers.get(key),level:1,recorded:false};
+  }
+  const synthAlias={'supercar-engine':'engine'};
+  const hasSynth=name=>!/-(far|high)$/.test(name) && !/^(step\/|bullet-|ricochet)/.test(name);
+  function voice(name,loop=false,variant=0) {
+    const take=sample(name,loop,variant);
     const source=context.createBufferSource(),gain=context.createGain(),pan=context.createStereoPanner();
-    source.buffer=buffers.get(key);source.loop=loop;
+    source.buffer=take.buffer;source.loop=loop;
     const tone=context.createBiquadFilter();tone.type='lowpass';tone.Q.value=.65;tone.frequency.value=20000;
+    const room=context.createGain(),echo=context.createGain();room.gain.value=echo.gain.value=0;
     source.connect(gain);gain.connect(pan);pan.connect(tone);tone.connect(limiter);
-    const v={source,gain,pan,tone,nextTone:0,transmission:1};voices.add(v);
-    source.onended=()=>{voices.delete(v);source.disconnect();gain.disconnect();pan.disconnect();tone.disconnect();};
+    tone.connect(room);room.connect(roomBus);tone.connect(echo);echo.connect(outdoorBus);
+    const v={source,gain,pan,tone,room,echo,level:take.level,profile:soundProfile(name),nextTone:0,transmission:1};voices.add(v);
+    source.onended=()=>{voices.delete(v);for(const node of [source,gain,pan,tone,room,echo])node.disconnect();};
     return v;
   }
   const audible=()=>context?.state==='running' && !settings.muted && settings.volume>0 && !document.hidden;
-  function passage(voice,point){
+  // Walls and doors, air absorption over range and the head's shadow for
+  // sources behind share one low-pass; reverb sends follow the listener's space.
+  function passage(voice,point,place){
     const now=context.currentTime;
     if(now>=voice.nextTone){
-      const amount=transmission(listenerSpace,acousticSpace(point,environmentWorld));
-      if(amount!==voice.transmission){
-        const hz=750+19250*amount*amount;
-        if(!voice.nextTone)voice.tone.frequency.value=hz;
-        else voice.tone.frequency.setTargetAtTime(hz,now,.045);
-        voice.transmission=amount;
-      }
+      voice.transmission=transmission(listenerSpace,acousticSpace(point,environmentWorld));
+      const hz=Math.min(750+19250*voice.transmission**2,place?.air??20000);
+      if(!voice.nextTone)voice.tone.frequency.value=hz;
+      else voice.tone.frequency.setTargetAtTime(hz,now,.045);
+      const indoors=!!listenerSpace.id,wet=place?.wet??.3,p=voice.profile;
+      const room=indoors ? 2.4*listenerSpace.reflection*p.room*wet : 0;
+      const echo=indoors ? .18*p.echo*wet*listenerSpace.opening : (listenerSpace.reflection ? 1.4 : 1)*.34*p.echo*wet;
+      if(!voice.nextTone){voice.room.gain.value=room;voice.echo.gain.value=echo;}
+      else{voice.room.gain.setTargetAtTime(room,now,.08);voice.echo.gain.setTargetAtTime(echo,now,.08);}
       voice.nextTone=now+.085;
     }
     return .42+.58*voice.transmission;
   }
   function burst(name,point,listener,yaw,volume,eventId=0,segment=null) {
     if(!audible() || !point || voices.size>=32)return;
-    const place=placement(listener,yaw,point);
-    if(place.gain<.006)return;
-    const v=voice(name,false,eventId%3);
-    v.source.playbackRate.value=name==='bank-robbery'?1:.985+(eventId%13)*.0025;v.gain.gain.value=volume*place.gain*passage(v,point);v.pan.pan.value=place.pan;
-    if(segment)v.source.start(0,segment.start,segment.duration);
-    else v.source.start();
+    if(!hasSynth(name) && !bank?.has(name))return;
+    const place=placement(listener,yaw,point,name);
+    if(place.gain<.006 && !bank?.has(name+'-far'))return;
+    // Guns and blasts swap to a distant recording as range grows.
+    const reach=soundProfile(name).ref,far=bank?.has(name+'-far') ? distantBlend(place.distance,reach*1.1,reach*5) : 0;
+    const spoken=name==='bank-robbery' || segment;
+    const vary=spoken ? {rate:1,gain:1} : variation(eventId+(name.length<<4));
+    const start=context.currentTime+place.delay;
+    for(const [layer,mix] of [[name,1-.85*far],[name+'-far',far]]){
+      if(mix<.02 || (layer!==name && !bank.has(layer)))continue;
+      const v=voice(layer,false,eventId);
+      v.source.playbackRate.value=vary.rate;
+      const level=layer===name ? place.gain : 1/(1+(place.distance/(reach*4))**1.5);
+      v.gain.gain.value=volume*v.level*vary.gain*mix*level*passage(v,point,place);v.pan.pan.value=place.pan;
+      if(segment)v.source.start(start,segment.start,segment.duration);
+      else v.source.start(start);
+    }
     return true;
   }
   let bankSerial=0,pendingBankClip=false,bankVoiceUntil=0;
@@ -306,10 +347,9 @@ export function createGameAudio(button,slider,level,caption) {
     environmentWorld=world;
 
     listenerSpace=acousticSpace(null,null);
-    if(reflection)reflection.gain.setTargetAtTime(0,context.currentTime,.04);
     for(const key of venuePlayers.keys())stopVenue(key);
     for(const v of voices)v.source.stop();
-    voices.clear();loops.clear();nextEnvironment=0;lastJetRange=null;lastPatrol=null;
+    voices.clear();loops.clear();walking.reset();nextEnvironment=0;lastJetRange=null;lastPatrol=null;
     lastGlass=world?.doors?.glassSeq??0;
     lastTree=world?.doors?.treeSeq??0;
     lastWall=world?.doors?.wallSeq??0;
@@ -430,7 +470,6 @@ export function createGameAudio(button,slider,level,caption) {
     dolphinCalls(previousDolphins,world.dolphins,listener,(kind,point,gain,id)=>
       burst('dolphin/'+kind,point,listener,yaw,gain,id));
     previousDolphins=world.dolphins;
-    if(reflection)reflection.gain.setTargetAtTime(listenerSpace.reflection,context.currentTime,.11);
     for(const e of world.doors?.glassSounds??[])if(e.seq>lastGlass)burst('glass',e,listener,yaw,.95,e.seq);
     lastGlass=world.doors?.glassSeq??0;
     for(const e of world.doors?.treeSounds??[])if(e.seq>lastTree)burst('tree-crack',e,listener,yaw,1.1,e.seq);
@@ -474,10 +513,17 @@ export function createGameAudio(button,slider,level,caption) {
         if(buffers.has('tank-car-crush'))burst('metal',shot.to,listener,yaw,.27,shot.id);
       }
       else if(shot.weapon==='vehiclePersonHit')burst('vehicle-person-hit',shot.to,listener,yaw,.75,shot.id);
-      else if(shot.weapon==='muzzle' && shot.firedWeapon!=='pilotGun' && !(world.map==='brickell' && isHelicopterKind(shot.source)))burst((shot.firedWeapon==='turret' || shot.firedWeapon==='yachtGun') ? 'turret' : shot.firedWeapon===2 ? 'sidearm' : 'carbine',shot.from,listener,yaw,.9,shot.id);
+      else if(shot.weapon==='muzzle' && shot.firedWeapon!=='pilotGun' && !(world.map==='brickell' && isHelicopterKind(shot.source)))burst(gunVoice(shot.firedWeapon),shot.from,listener,yaw,.9,shot.id);
       else if(shot.weapon==='launch')burst('launch',shot.from,listener,yaw,.93,shot.id);
-      else if(shot.weapon==='missile')burst('explosion',shot.to,listener,yaw,1.2);
-      else if(shot.hit && shot.injury!=='headPop')burst(['rover','heli','metal'].includes(shot.hitKind) ? 'metal' : 'impact',shot.to,listener,yaw,.45);
+      else if(shot.weapon==='missile')burst('explosion',shot.to,listener,yaw,1.2,shot.id);
+      else if(shot.hit && shot.injury!=='headPop'){
+        const surface=bulletSurface(shot);
+        if(bank?.has('bullet-'+surface)){
+          burst('bullet-'+surface,shot.to,listener,yaw,surface==='body'?.7:.55,shot.id);
+          if((surface==='ground' || surface==='metal') && shot.id%4===0)burst('ricochet',shot.to,listener,yaw,.4,shot.id);
+        }
+        else burst(surface==='metal' ? 'metal' : 'impact',shot.to,listener,yaw,.45);
+      }
       if(shot.injury==='headPop')burst('headPop',shot.injuryPoint ?? shot.to,listener,yaw,.84,shot.id);
     }
     for(const [id,emitter] of flameEmitters){
@@ -512,7 +558,7 @@ export function createGameAudio(button,slider,level,caption) {
     const player=venuePlayers.get(key);
     if(!player)return;
     player.set.stop();
-    player.gain.disconnect();player.pan.disconnect();player.tone.disconnect();
+    for(const node of [player.gain,player.pan,player.tone,player.room,player.echo])node.disconnect();
     venuePlayers.delete(key);
   }
   function venueMusic(key,point,active,volume,listener,yaw) {
@@ -521,12 +567,13 @@ export function createGameAudio(button,slider,level,caption) {
     if(!player){
       const gain=context.createGain(),pan=context.createStereoPanner(),tone=context.createBiquadFilter();
       tone.type='lowpass';tone.frequency.value=20000;tone.Q.value=.65;gain.gain.value=0;
-      gain.connect(pan);pan.connect(tone);tone.connect(limiter);
-      player={gain,pan,tone,nextTone:0,transmission:1,set:venueSet(context,gain)};
+      const room=context.createGain(),echo=context.createGain();room.gain.value=echo.gain.value=0;
+      gain.connect(pan);pan.connect(tone);tone.connect(limiter);tone.connect(room);room.connect(roomBus);tone.connect(echo);echo.connect(outdoorBus);
+      player={gain,pan,tone,room,echo,profile:soundProfile('voice'),nextTone:0,transmission:1,set:venueSet(context,gain)};
       venuePlayers.set(key,player);
     }
     const now=context.currentTime,place=placement(listener,yaw,point);
-    player.gain.gain.setTargetAtTime(volume*place.gain*passage(player,point),now,.08);
+    player.gain.gain.setTargetAtTime(volume*place.gain*passage(player,point,place),now,.08);
     player.pan.pan.setTargetAtTime(place.pan,now,.05);
     void player.set.update();
   }
@@ -543,26 +590,44 @@ export function createGameAudio(button,slider,level,caption) {
       return;
     }
     let track=loops.get(key);
-    if(track && (name==='rotor' || name==='tank-engine') && track.source.buffer!==buffers.get(name)){
+    // Swap in the recording once it has loaded.
+    if(track && track.source.buffer!==sample(name,true,0).buffer){
       stopMotor(key);track=null;
     }
     if(!track) {
       track=voice(name,true);
-      track.gain.gain.value=0;
+      track.gain.gain.value=0;track.doppler=1;
       track.source.start();
       loops.set(key,track);
     }
-    const now=context.currentTime,place=placement(listener,yaw,v);
-    track.source.playbackRate.setTargetAtTime(rate,now,.13);
-    track.gain.gain.setTargetAtTime(volume*place.gain*passage(track,v),now,.08);
+    const now=context.currentTime,place=placement(listener,yaw,v,name);
+    // Doppler from how fast the range is closing, smoothed over a few frames.
+    const elapsed=track.heard ? now-track.heard.at : 0;
+    if(elapsed>.03){
+      const closing=(track.heard.distance-place.distance)/elapsed;
+      track.doppler+=(dopplerFactor(closing)-track.doppler)*Math.min(1,elapsed*6);
+    }
+    if(!track.heard || elapsed>.03)track.heard={distance:place.distance,at:now};
+    track.source.playbackRate.setTargetAtTime(rate*track.doppler,now,.13);
+    track.gain.gain.setTargetAtTime(volume*track.level*place.gain*passage(track,v,place),now,.08);
     track.pan.pan.setTargetAtTime(place.pan,now,.05);
+  }
+  // A recorded engine idles near its natural pitch and blends into a
+  // high-rev recording as revs climb, instead of pitching one loop 3x.
+  const highLayer=name=>name.startsWith('civilian/') ? 'engine-high' : name+'-high';
+  function engine(name,v,active,rate,volume,listener,yaw,key=name){
+    if(!bank?.has(name)){motor(name,v,active,rate,volume,listener,yaw,key);stopMotor(key+'/high');return;}
+    const revs=Math.max(0,Math.min(1,(rate-.8)/2.2)),high=highLayer(name);
+    const both=bank.has(high);
+    motor(name,v,active,.94+(both?.45:.9)*revs,volume*(both?Math.cos(revs*Math.PI/2)**.6:1),listener,yaw,key);
+    if(both)motor(high,v,active && revs>.02,.78+.42*revs,volume*.9*Math.sin(revs*Math.PI/2)**.8,listener,yaw,key+'/high');
   }
   function engines(listener,yaw,heli,rover,boats=[],chainFiring=false,supercar=null,heli2=null,secondChainFiring=false,extraRovers=[],extraHelis=[]) {
     motor('chainGun',heli,chainFiring && heli.fuel!==0,1,.94,listener,yaw);
     if(heli2)motor('chainGun',heli2,secondChainFiring && heli2.fuel!==0,1,.94,listener,yaw,'chainGun2');
-    motor('engine',rover,rover.driver!=null && !rover.wrecked && rover.fuel!==0,.8+Math.min(2.1,Math.abs(rover.speed)*.13),.28,listener,yaw);
-    for(const car of extraRovers)if(car)motor('engine',car,car.driver!=null && !car.wrecked && car.fuel!==0,.8+Math.min(2.1,Math.abs(car.speed)*.13),.28,listener,yaw,'engine/'+car.kind);
-    if(supercar)motor('engine',supercar,supercar.driver!=null && !supercar.wrecked && supercar.fuel!==0,1.12+Math.abs(supercar.speed)*.064,.27,listener,yaw,'cheetah-engine');
+    engine('engine',rover,rover.driver!=null && !rover.wrecked && rover.fuel!==0,.8+Math.min(2.1,Math.abs(rover.speed)*.13),.28,listener,yaw);
+    for(const car of extraRovers)if(car)engine('engine',car,car.driver!=null && !car.wrecked && car.fuel!==0,.8+Math.min(2.1,Math.abs(car.speed)*.13),.28,listener,yaw,'engine/'+car.kind);
+    if(supercar)engine('supercar-engine',supercar,supercar.driver!=null && !supercar.wrecked && supercar.fuel!==0,1.12+Math.abs(supercar.speed)*.064,.27,listener,yaw,'cheetah-engine');
     const airspeed=Math.hypot(heli.vx??0,heli.vz??0);
     const drive=(heli.pilot!=null || heli.abandonedFor!=null) && !heli.wrecked && heli.fuel!==0;
     const near=Math.hypot(heli.x-listener.x,heli.y-listener.y,heli.z-listener.z)<180;
@@ -605,11 +670,11 @@ export function createGameAudio(button,slider,level,caption) {
       const key='traffic/'+car.id;
       sounding.add(key);
       if(isCheetahCar(car)){
-        motor('engine',car,true,1.12+Math.abs(car.speed)*.064,.27,listener,yaw,key);
+        engine('supercar-engine',car,true,1.12+Math.abs(car.speed)*.064,.27,listener,yaw,key);
         continue;
       }
       const mix=civilianEngineMix(car);
-      motor('civilian/'+car.model,car,true,mix.rate,mix.gain,listener,yaw,key);
+      engine('civilian/'+car.model,car,true,mix.rate,mix.gain,listener,yaw,key);
       if(car.model==='engine' && car.water){
         const jetKey=key+'/water',end=car.water;
         const charged=Math.min(1,Math.max(0,((environmentWorld?.simTick??end.since)-end.since)/11));
@@ -621,7 +686,7 @@ export function createGameAudio(button,slider,level,caption) {
         }
       }
     }
-    for(const key of loops.keys())if(key.startsWith('traffic/') && !sounding.has(key))stopMotor(key);
+    for(const key of loops.keys())if(key.startsWith('traffic/') && !sounding.has(key.replace(/\/high$/,'')))stopMotor(key);
   }
   function roadTires(listener,yaw,cars){
     const active=new Set();
@@ -652,10 +717,9 @@ export function createGameAudio(button,slider,level,caption) {
       const d=Math.hypot(car.x-listener.x,car.y-listener.y,car.z-listener.z);
       if(d<range){range=d;nearest=car;}
     }
-    const closing=nearest && lastPatrol?.id===nearest.id?(lastPatrol.range-range)/Math.max(.001,dt):0;
-    const rate=1+Math.max(-.085,Math.min(.085,closing/310));
+    // The shared motor path applies Doppler to the siren like any moving source.
     lastPatrol=nearest?{id:nearest.id,range}:null;
-    motor('patrol-siren',nearest,!!nearest,rate,.68,listener,yaw);
+    motor('patrol-siren',nearest,!!nearest,1,.68,listener,yaw);
   }
   function jetEngine(listener,yaw,jets,dt){
     const jet=(Array.isArray(jets)?jets:[jets]).filter(j=>j && !j.wrecked && j.fuel!==0 && Math.abs(j.speed)>=.15)
@@ -664,9 +728,8 @@ export function createGameAudio(button,slider,level,caption) {
     if(!jet || jet.wrecked || jet.fuel===0 || Math.abs(jet.speed)<.15 || range>225 || !audible()){
       lastJetRange=null;stopMotor('jetFan');stopMotor('jetExhaust');return;
     }
-    const closing=lastJetRange==null?0:(lastJetRange-range)/Math.max(.001,dt);
     lastJetRange=range;
-    const mix=jetMix(jet,listener,closing);
+    const mix=jetMix(jet,listener,0);
     motor('jetFan',jet,true,mix.fanRate,mix.fanGain,listener,yaw);
     motor('jetExhaust',jet,true,mix.exhaustRate,mix.exhaustGain,listener,yaw);
   }
@@ -681,9 +744,25 @@ export function createGameAudio(button,slider,level,caption) {
     motor('outboard',yacht,active,.57+speed*.034,.26,listener,yaw,'yacht-diesels');
     motor('wake',yacht,active && speed>.4,.72+speed*.035,Math.min(.24,speed*.042),listener,yaw,'yacht-wake');
   }
+  const walking=footstepTracker();
+  const seatKinds=['heli','heli2','heli3','heli4','jet','jet2','jet3','rover','rover2','rover3','supercar','tank','yacht'];
+  function footsteps(listener,yaw,actors,world){
+    if(!audible() || !world || !bank?.has('step/concrete'))return;
+    const seated=new Set();
+    for(const v of seatKinds.map(kind=>world[kind]).concat(world.traffic??[],world.boats??[],world.patrolCars??[])){
+      if(v)for(const id of [v.driver,v.pilot,v.gunner,v.npcDriver])if(id!=null)seated.add(id);
+    }
+    walking.step(actors,listener,seated,({actor,gain,landing,seed})=>{
+      const surface=footstepSurface(actor,acousticSpace(actor,world));
+      const name=bank.has('step/'+surface) ? 'step/'+surface : 'step/concrete';
+      const foot={x:actor.x,y:actor.y+.05,z:actor.z};
+      burst(name,foot,listener,yaw,(landing?1.25:1)*.55*gain,seed*31+String(actor.id).length);
+      if(landing)burst(name,foot,listener,yaw,.4*gain,seed*31+7);
+    });
+  }
   function toggleMute() {
     settings.muted=!settings.muted;
     save();
   }
-  return {unlock,reset,events,melee,spears,engines,trafficEngines,patrolSiren,roadTires,jetEngine,tankEngine,yachtEngine,toggleMute};
+  return {unlock,reset,events,footsteps,melee,spears,engines,trafficEngines,patrolSiren,roadTires,jetEngine,tankEngine,yachtEngine,toggleMute};
 }
