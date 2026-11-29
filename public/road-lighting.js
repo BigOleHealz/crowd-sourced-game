@@ -7,10 +7,12 @@ import {lampWorking} from './road-fittings.js';
 import {CITY,groundHeight} from './world.js';
 
 export const skyDarkness={value:0};
+// Balanced for the filmic tone curve in scene.js: the sun carries the scene
+// and the sky fill stays low so shaded faces fall off like real daylight.
 const presets={
-  day:[0,1.74,1.93,0xd6dce1,0xffe3b5,CITY?0xc0d3d9:0x95a3ac],
-  dusk:[.55,1.05,1.08,0x9daaca,0xffa270,0x9996a8],
-  night:[1,.82,.48,0x9fafd3,0xa9bdef,0x48546e],
+  day:[0,1.2,2.8,0xd6dce1,0xffe3b5,CITY?0xc0d3d9:0x95a3ac],
+  dusk:[.55,.9,1.55,0x9daaca,0xffa270,0x9996a8],
+  night:[1,.52,.28,0x9fafd3,0xa9bdef,0x48546e],
 };
 export function lampPose(car,side,rear=false){
   const profile=civilianProfiles[car.model],gt=car.kind==='supercar';
