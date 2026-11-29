@@ -57,7 +57,10 @@ export const beachStaffLooks={
   'beach-marisol': {...look(2,0xdc987d,0x493729,'bun','linen',0x42948a,'slacks',0x384e50,'hoops',.98,1.01,.65),outfit:0,bartender:true},
 };
 
+// Dancers use the dedicated stage model in club-lucero-dancer.js.
+const dancer=(face,skin,hair,hair2,top,trim,extra)=>({face,skin,hair,hair2,top,trim,width:.95,height:1.03,swing:.8,dancer:true,...extra});
 export const cabaretLooks={
-  'lucero-luz': {...look(10,0xc68b74,0x35242b,'wave','dress',0xa24565,'skirt',0xa24565,'hoops',1.0,1.03,.75),outfit:6},
-  'lucero-daniel': {...look(9,0xb68262,0x302522,'crop','jacket',0x695986,'slacks',0x343041,'watch',1.06,1.02,.8),outfit:11},
+  'lucero-luz': dancer(10,0xc8896c,0x22140f,0x4a2a1c,0xb0123a,0xd9b25c,{waves:true,boots:true,gloves:true,boot:0x111014}),
+  'lucero-vera': dancer(14,0xe0a48a,0xc79a5e,0xe6c98e,0xd9d3e4,0xe8cf86,{fringe:true,sole:0xf0c6d4}),
+  'lucero-daniel': {...look(9,0xb68262,0x302522,'crop','jacket',0x1d1c24,'slacks',0x17161c,'watch',1.06,1.02,.8),outfit:11,evening:true},
 };

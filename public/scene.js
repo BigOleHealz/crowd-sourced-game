@@ -23,7 +23,8 @@ import {roomAtFeet,ridingHotelShaft} from './building-interiors.js';
 import {gunfireAlarm,poseBystanderCover} from './bystander-cover.js';
 import {bankCast,bankLooks,poseBankGuest} from './bank-lobby-cast.js';
 import {poseBeachClub} from './beach-club-cast.js';
-import {poseCabaret} from './club-lucero.js';
+import {poseCabaret} from './club-lucero-dance.js';
+import {dressDancer} from './club-lucero-dancer.js';
 import {terrainWidth,terrainLength,terrainCols,terrainRows,ridgeX,ridgeZ} from './outpost-relief.js';
 import {addOutpostCreek,riverbedTexture} from './outpost-creek.js';
 import {updateWaterfrontBreeze} from './waterfront-breeze.js';
@@ -1407,7 +1408,8 @@ export function createScene(canvas) {
       infectedShirts=shirts.clone();
       infectedShirts.vertexColors=true;
     }
-    dressPerson(rig,infected?infectedWardrobe(look,infected):look,Batch,material,{faces,shirts:infected?infectedShirts:shirts});
+    if(look.dancer && !infected)dressDancer(rig,look,Batch,material,{faces});
+    else dressPerson(rig,infected?infectedWardrobe(look,infected):look,Batch,material,{faces,shirts:infected?infectedShirts:shirts});
     if(dealerLooks[id])uniformDealer(rig,Batch,material);
     if(officer)rig.tools=carriedEquipment(rig.upper,scene,Batch);
     scene.add(rig.root);
@@ -1452,7 +1454,15 @@ export function createScene(canvas) {
     const actors = [...displayedPlayers, ...displayedWorld.npcs]
       .filter(p => !p.dead && p.id !== id && p.id!==displayedWorld.tank?.driver && (station!=='tankCannon' || p.id!==displayedWorld.tank?.gunner) && !crewBoat(displayedWorld,p.id) && !helicopterKinds.some(kind=>p.id===displayedWorld[kind]?.pilot || p.id===displayedWorld[kind]?.gunner) && !jetKinds.some(kind=>p.id===displayedWorld[kind]?.pilot) && !['rover','rover2','rover3'].some(kind=>p.id===displayedWorld[kind]?.driver))
       .map(state => ({id:state.id,state,yaw:state.yaw,moving:state.moving}));
-    const aimHit=tracePulse(displayedWorld, actors, origin, direction, range + cameraOffset, false, windowCar?carSource(windowCar):station==='tankCannon'?'tank':station==='spear'?null:station);
+    // The chase camera sits behind and above the shoulder. Anything on the
+    // stretch of sightline between the lens and the shooter (a car, post, wall
+    // corner or bush behind the player) is not a target for the weapon: aiming
+    // at it would swing the muzzle sideways and land the round off the
+    // crosshair. Start the trace level with the muzzle along the sightline.
+    const handheld=!station || station==='spear' || station==='car-window';
+    const skip=handheld ? Math.max(0,(muzzle.x-origin.x)*direction.x+(muzzle.y-origin.y)*direction.y+(muzzle.z-origin.z)*direction.z) : 0;
+    const start=skip ? {x:origin.x+direction.x*skip,y:origin.y+direction.y*skip,z:origin.z+direction.z*skip} : origin;
+    const aimHit=tracePulse(displayedWorld, actors, start, direction, range + cameraOffset - skip, false, windowCar?carSource(windowCar):station==='tankCannon'?'tank':station==='spear'?null:station);
     let {to}=aimHit;
     if(CITY && to){
       const depth=Math.hypot(to.x-origin.x,to.y-origin.y,to.z-origin.z);
@@ -1690,7 +1700,7 @@ export function createScene(canvas) {
         if(hoops)poseBasketball(a,state,hoops);
         if(a.shaker)a.shaker.visible=!!state.pouring;
         if(state.beachPose || state.beachRole)poseBeachClub(a,state,attackTick,skyDarkness.value>0);
-        if(state.performer || state.clubSince!=null)poseCabaret(a,state,(world.simTick??clock*30)/30);
+        if(state.performer || state.clubSince!=null)poseCabaret(a,state,(world.frameTick??world.simTick??clock*30)/30);
         if(typeof state.id==='string' && !state.dead && !state.fall &&
           (state.casinoDealer || state.bankRole)){
           const alarm=gunfireAlarm(world.panicCues,state,world.simTick);

@@ -9,7 +9,7 @@ for(const [venue,victim,source] of [['beach','beach-club-0',[45,-208]],['lucero'
   const world=newExpedition(),people=[],players=new Map();
   addClubResidents(world,people);
   const cast=people.filter(n=>n.venue===venue),target=cast.find(n=>n.id===victim);
-  assert.equal(new Set(people.map(n=>n.id)).size,10);
+  assert.equal(new Set(people.map(n=>n.id)).size,11);
   const starts=new Map(cast.map(n=>[n.id,{...n.state}]));
   const distance=n=>Math.hypot(n.state.x-starts.get(n.id).x,n.state.z-starts.get(n.id).z);
   const moved=new Set();
@@ -42,6 +42,7 @@ for(const [venue,victim,source] of [['beach','beach-club-0',[45,-208]],['lucero'
   for(let tick=1801;tick<1980;tick++)stepClubResidents(world,players,tick,1/30);
   assert.equal(target.life.hp,100);
   assert(staffAtWork(world,victim));
-  assert(distance(target)<.01);
+  // Respawned staff resume their routine at its current mark (dancers keep moving).
+  assert(Math.hypot(target.state.x-target.program.x,target.state.z-target.program.z)<.01);
 }
-console.log('PASS all ten venue actors flee, return, resume work and use normal damage, defeat and respawn.');
+console.log('PASS all eleven venue actors flee, return, resume work and use normal damage, defeat and respawn.');
