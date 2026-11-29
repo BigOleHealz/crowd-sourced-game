@@ -366,7 +366,7 @@ body:not(.touch-play) #zombie-start::after {content:' ↵';opacity:.7}
 
 #player-scoreboard {position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,94vw);max-height:80dvh;overflow:auto;box-sizing:border-box;padding:20px 24px;border:1px solid #9cb4a1;border-radius:9px;background:rgba(16,28,26,.96);color:#f2f6ec;box-shadow:0 18px 60px #0009;pointer-events:none}
 #player-scoreboard[hidden] {display:none}
-#account-open {pointer-events:auto;min-height:32px;padding:5px 9px;color:#f8f4e3;background:var(--panel);border:1px solid var(--line);border-radius:2px;font:600 12px inherit;cursor:pointer;}
+#account-open {pointer-events:auto;min-height:32px;padding:5px 9px;color:#f8f4e3;background:var(--panel);border:1px solid var(--line);border-radius:2px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;}
 #account-dialog {width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:20px;color:#f8f4e3;background:#20231f;border:1px solid var(--accent);border-radius:7px;box-shadow:0 15px 45px #0009;}
 #account-dialog::backdrop {background:#07120dbb;}
 #account-dialog [hidden] {display:none;}
