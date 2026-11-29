@@ -31,8 +31,15 @@ export function casinoPanel(dialog,send,enter,exit){
       }
     }
     for(const field of ['wins','losses','pushes'])find('[data-'+field+']').textContent=next.record?.[field]??0;
+    const streak=find('[data-streak]'),net=find('[data-net]'),double=find('[data-action=double]'),n=next.record?.net??0;
+    if(streak)streak.textContent=next.record?.streak??0;
+    if(net)net.textContent=(n<0?'−$':'$')+Math.abs(n);
+    if(double){
+      double.hidden=next.phase!=='play' || next.hand.length!==2;
+      double.disabled=next.wager>cash;
+    }
     find('[data-funds]').textContent='Wallet $'+cash;
-    status.textContent=next.result || (next.phase==='play'?(next.wager?'$'+next.wager+' wager':'Practice hand')+' · Hit or stand.':'Choose a wager or play a free hand.');
+    status.textContent=next.result || (next.phase==='play'?(next.wager?'$'+next.wager+' wager':'Practice hand')+(next.hand.length===2?' · Hit, stand or double down.':' · Hit or stand.'):'Choose a wager or play a free hand.');
   }
   return {update,close};
 }
