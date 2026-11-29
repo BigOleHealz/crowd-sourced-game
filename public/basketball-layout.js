@@ -55,3 +55,6 @@ export function basketballUse(world,feet,id) {
     world.volleyball?.some(v=>v.players.includes(id)))return null;
   return {target:'basketball',role:'join',label:'Join basketball'};
 }
+
+// Mirrors the server's pickup rules for the HUD and scoreboard.
+export const basketballGameTo=11,basketballHotStreak=3;

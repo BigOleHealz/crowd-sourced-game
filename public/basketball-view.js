@@ -5,6 +5,7 @@ import {
 } from './basketball-layout.js';
 import {civilianLooks} from './civilian-style.js';
 import {dunkRelease} from './basketball-dunk.js';
+import {basketballHotStreak} from './basketball-layout.js';
 import {basketballPose} from './basketball-pose.js';
 
 export const basketballLooks={
@@ -186,8 +187,11 @@ export function addBasketballCourt(scene,Batch){
     const visible=game && Math.hypot(local.x-court.x,local.z-court.z)<127;
     ball.visible=shadow.visible=!!visible;
     const score=game?.scores.join(' : ')??'— : —';
-    if(score!==boardText){
-      boardText=score;
+    const to=game?.gameTo??11,final=game?.final;
+    const caption=!game?'BASKETBALL COURT':final?basketballTeams[final.winner].name.toUpperCase()+' WINS':
+      game.scores.some(n=>n===to-1)?'GAME POINT':'FIRST TO '+to;
+    if(score+caption!==boardText){
+      boardText=score+caption;
       const {ink:c,map}=board;
       c.fillStyle='#173b43';c.fillRect(0,0,512,258);
       c.strokeStyle='#8fa79d';c.lineWidth=5;c.strokeRect(7,7,498,244);
@@ -197,10 +201,10 @@ export function addBasketballCourt(scene,Batch){
         c.fillStyle=team.color;c.fillText(team.name.toUpperCase(),128+i*256,105);
       }
       c.fillStyle='#f9f1de';c.font='700 75px monospace';c.fillText(score,256,190);
-      c.font='600 17px sans-serif';c.fillText(game?'PICKUP BASKETBALL':'BASKETBALL COURT',256,226);
+      c.font='600 17px sans-serif';c.fillStyle=final?'#ffcd78':'#f9f1de';c.fillText(caption,256,226);
       map.needsUpdate=true;
     }
-    if(!visible)return;
+    if(!visible)return null;
     const {ball:point,players,turn,phase}=game;
     const actorId=players[turn]??basketballTeams[turn].npc;
     const holder=[local,...remotes,...game.npcs].find(p=>p.id===actorId);
@@ -230,5 +234,8 @@ export function addBasketballCourt(scene,Batch){
     netPulse=Math.max(0,netPulse-dt*1.7);
     net.scale.y=1+.18*netPulse*Math.sin((1-netPulse)*18);
     net.rotation.z=.13*netPulse*Math.sin((1-netPulse)*26);
+    // A shooter on a streak carries a burning ball until they miss.
+    const hot=game.phase!=='final' && game.streaks?.[game.shot?.side??turn]>=basketballHotStreak;
+    return hot?ball.position:null;
   };
 }
