@@ -19,9 +19,11 @@ export function collapsePlan(event,buildings){
   function piece(x,z,low,h,w,d,ground,delay,type,color,pitch=0){
     if(h<.05 || w<.12 || d<.12)return;
     const drop=Math.max(.08,low-ground),duration=Math.sqrt(2*drop/gravity);
-    const drift=dirLength?Math.min(event.tower!=null?9.5:3.25,.65+(low+h*.5-ground)*.23):0;
+    // A cave-in slumps out of its corner; a whole tower or house travels further.
+    const drift=dirLength?Math.min(event.caveTower!=null?1.1:event.tower!=null?9.5:3.25,.65+(low+h*.5-ground)*.23):0;
     const dx=(rand()-.5)*.45+ux*drift,dz=(rand()-.5)*.45+uz*drift;
-    const wallLean=event.home && type!=='house-roof' ? .78 : .20;
+    // Facade panels topple outward like the estate walls (glass lean is a feel guess).
+    const wallLean=event.home && type!=='house-roof' ? .78 : type==='glass' ? .45 : .20;
     const tilt=dirLength ? wallLean+Math.min(.29,drop*.012):0;
     const yaw=(rand()-.5)*.10;
     const land=delay+duration;
@@ -29,26 +31,33 @@ export function collapsePlan(event,buildings){
     pieces.push({x,z,low,w,h,d,drop,delay,duration,land,dx,dz,yaw,tilt,ux,uz,ground,type,color,pitch});
   }
   if(event.home){housePieces(event,piece);}
-  else if(event.tower!=null){
-    const b=buildings.find(b=>b.towerId===event.tower);
+  else if(event.tower!=null || event.caveTower!=null){
+    const cave=event.caveTower!=null,b=buildings.find(b=>b.towerId===(cave?event.caveTower:event.tower));
     if(!b)return {pieces,end:0};
-    const missing=new Set(event.missing);
-    const floors=Math.ceil(b.eave/bandHeight);
-    const ground=b.base;
-    for(let row=0;row<floors;row++)for(let col=0;col<baysPerFloor;col++){
-      const id=b.towerId*towerStride+row*baysPerFloor+col;
-      if(missing.has(id))continue;
+    const ground=cave?event.ground:b.base;
+    const bay=(id,row,col)=>{
       const r=towerCellBounds(b,id),west=Math.max(b.x-b.w/2,r.x0),east=Math.min(b.x+b.w/2,r.x1);
       const north=Math.max(b.z-b.d/2,r.z0),south=Math.min(b.z+b.d/2,r.z1);
       const w=east-west,d=south-north,x=(west+east)/2,z=(north+south)/2;
       const top=Math.min(b.base+b.eave,r.y1),wallH=top-r.y0-.21;
       const side=ux*(x-b.x)/b.w+uz*(z-b.z)/b.d;
-      const delay=.31+.033*row+(dirLength?.23*(.72-side):.04*(col%4))+.06*rand();
-      piece(x,z,top-.20,.23,w-.025,d-.025,ground,delay,'slab');
+      const delay=(cave?.12+.05*(row-Math.floor(event.cells[0]%towerStride/baysPerFloor)):.31+.033*row)+(dirLength?.23*(.72-side):.04*(col%4))+.06*rand();
+      // A whole-tower fall drops each bay's ceiling. A cave-in drops the
+      // floor beneath the voided bay; the storey above it stays bridged.
+      piece(x,z,cave?r.y0-.12:top-.20,.23,w-.025,d-.025,ground,delay,'slab');
       // Window panels stay attached for the first beat, then drop with their bay.
       if(wallH>.15){
         if(col%4===0 || col%4===3)piece(col%4===0?west:east,z,r.y0+.04,wallH,.13,d-.05,ground,delay+.07,'glass');
         if(col<4 || col>=12)piece(x,col<4?north:south,r.y0+.04,wallH,w-.05,.13,ground,delay+.07,'glass');
+      }
+    };
+    if(cave)for(const id of event.cells)bay(id,Math.floor(id%towerStride/baysPerFloor),id%baysPerFloor);
+    else{
+      const missing=new Set(event.missing);
+      const floors=Math.ceil(b.eave/bandHeight);
+      for(let row=0;row<floors;row++)for(let col=0;col<baysPerFloor;col++){
+        const id=b.towerId*towerStride+row*baysPerFloor+col;
+        if(!missing.has(id))bay(id,row,col);
       }
     }
   }else{

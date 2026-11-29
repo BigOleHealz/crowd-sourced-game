@@ -11,7 +11,7 @@ const harbor=homes.filter(h=>h.id.startsWith('harbor-'));
 assert.equal(harbor.length,6,'all four residences and both market halls participate');
 const elsewhere=newExpedition(),casa=homes.find(h=>h.id==='casa').parts[0];
 assert.equal(breachHarborHouse(elsewhere.doors,{x:casa.x-casa.w/2,y:2,z:casa.z},{x:1,z:0}),null,
-  'the Harbor launcher path leaves Lantern Point homes alone');
+  'the estates keep their own bay damage instead of the shared wall cells');
 for(const home of harbor){
   const b=home.parts[0];
   assert(MAP.buildings.some(plot=>plot.x===b.x && plot.z===b.z),home.id+' has a world footprint');
@@ -53,5 +53,19 @@ for(const home of harbor){
   const before=driven.doors.tankWallCuts.length;
   breachHarborHouse(driven.doors,{x:b.x-b.w/2,y:2,z:b.z+b.d*.33},{x:1,z:0});
   assert(driven.doors.tankWallCuts.length>=before,home.id+' missile shares tank damage');
+}
+// The Lantern Point club salon shares the same wall cells and whole-house
+// fall, and helicopter or rover missiles cut walls just like the launcher.
+for(const source of ['handLauncher','rover']){
+  const salon=homes.find(h=>h.id==='club-salon').parts[0],world=newExpedition();
+  world.missiles=[{id:11,source,shooter:1,x:17,y:2,z:-386,yaw:0,pitch:0,remaining:30}];
+  for(let tick=0;tick<30 && world.missiles.length;tick++)advanceMissiles(world,new Map(),[],tick);
+  const first=world.doors.tankWallCuts?.length??0;
+  assert(first>=2 && first<=12,source+' missile opens a local patch of the club salon');
+  assert(!world.doors.houseRuins?.['club-salon'],'club salon stands after one hit');
+  for(const side of [-1,1])for(let x=salon.x-salon.w/2+1;x<salon.x+salon.w/2;x+=1.4)
+    breachHarborHouse(world.doors,{x,y:2,z:salon.z+side*salon.d/2},{x:0,z:side});
+  assert(world.doors.houseRuins?.['club-salon'],'club salon collapses after repeated hits');
+  assert(!blocked(salon.x,.8,salon.z,world.hp,world.doors),'club salon ruin is traversable');
 }
 console.log('PASS six Harbor Key buildings support launcher breaches, tank traversal, shared progressive damage and full demolition');

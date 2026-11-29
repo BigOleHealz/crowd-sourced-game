@@ -202,8 +202,8 @@ export function localWorldReactions(world,npcs,tick,players){
   for(const f of world.doors?.structureFalls??[]){
     if(seenFalls.has(f))continue;
     seenFalls.add(f);
-    const b=f.tower!=null ? MAP.buildings.find(b=>b.towerId===f.tower) : null;
-    if(b)signalPedestrians(world,npcs,'collapse',{x:b.x,y:b.base,z:b.z},tick);
+    const tower=f.tower??f.caveTower,b=tower!=null ? MAP.buildings.find(b=>b.towerId===tower) : null;
+    if(b)signalPedestrians(world,npcs,'collapse',{x:b.x,y:f.ground??b.base,z:b.z},tick);
     else if(f.index!=null)signalPedestrians(world,npcs,'collapse',{x:(f.left+f.right)/2,y:f.low,z:(f.north+f.south)/2},tick);
   }
 }
