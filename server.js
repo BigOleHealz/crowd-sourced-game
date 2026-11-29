@@ -439,7 +439,7 @@ function acceptInput(player, data, binary) {
   if(input?.type==='clubSeat'){
     if(!CITY || mode)return;
     if(input.action==='leave' && player.clubSince!=null)leaveClubSeat(player);
-    else if(input.action==='join' && staffAtWork(world,'lucero-daniel') && player.clubSince==null && !drivenRoad(world,player.id) && !crewBoat(world,player.id) &&
+    else if(input.action==='join' && staffAtWork(world,'lucero-vera') && player.clubSince==null && !drivenRoad(world,player.id) && !crewBoat(world,player.id) &&
       !gunnerVehicle(world,player.id) && !pilotHelicopterKind(player.id) && !pilotJetKind(world,player.id) &&
       world.tank?.driver!==player.id && world.yacht?.driver!==player.id)seatAtClub(player,ticks,players);
     return;
