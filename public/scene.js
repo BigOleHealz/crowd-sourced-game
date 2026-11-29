@@ -13,7 +13,7 @@ import {marketStockView} from './market-stock-view.js';
 import {airborneCapsules} from './molotov-view.js';
 import {poseVolleyball,volleyballActors,volleyballLooks,volleyballView} from './volleyball-view.js';
 import {volleyballMember} from './volleyball-court.js';
-import {carriedEquipment,scopedEyepiece} from './carried-equipment.js';
+import {carriedEquipment,scopedEyepiece,emberNozzle,emberPilot} from './carried-equipment.js';
 import {arcadeMeleeEquipment,arcadeSwordContacts} from './arcade-melee-view.js';
 import {isArcadeMelee} from './arcade-melee-feedback.js';
 import {inClub} from './club-lucero.js';
@@ -79,7 +79,8 @@ import {roadLighting,skyDarkness} from './road-lighting.js';
 import {vehicleWreckBurst,vehicleCrushDust} from './vehicle-wreck-view.js';
 import {roadSplashView} from './road-splash-view.js';
 import {doorX,storefrontRoom} from './storefront-layout.js';
-import { applyLostParts, clearLostParts, characterBurst } from './character-hit-view.js';
+import { applyLostParts, clearLostParts } from './character-hit-view.js';
+import {goreView} from './gore-view.js';
 import {superyachtView} from './superyacht-view.js';
 import {aboardYacht,yachtHelmFeet,yachtRoomDepth,yachtSolidAt,yachtPoint,yachtSmoking} from './yacht-layout.js';
 import {crewBoat} from './patrol-boats.js';
@@ -92,7 +93,7 @@ import {preloadNathan, useNathan, fitNathan, poseNathan} from './player-nathan.j
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createRangerRig,poseBasketball,poseRoadBoarding,poseRig} from './ranger-pose.js';
 import {sharkDefeatCamera,poseBittenSwimmer} from './shark-defeat.js';
-import {poseRagdoll,releaseRagdoll} from './ragdoll-view.js';
+import {poseRagdoll,releaseRagdoll,ragdollWanted} from './ragdoll-view.js';
 import * as THREE from 'three';
 import { bootSole, bootUpper, rangerMaterial, rangerIdentity, hood, maskPanel, fieldBib, visorLens, visorRim, trouserSeat, capCrown, fieldJacket, fieldCollar, fieldPack, sleeve, trousers, pocket, jointGarment } from './ranger-surfaces.js';
 import { patrolBoatView } from './patrol-boat-view.js';
@@ -204,7 +205,7 @@ export class Batch {
   }
 }
 
-const up = new THREE.Vector3(0,1,0);
+const up = new THREE.Vector3(0,1,0), pilotPoint = new THREE.Vector3();
 function addGround(scene,renderer,riverbed) {
   const geo=new THREE.PlaneGeometry(terrainWidth,terrainLength,terrainCols,terrainRows)
     .rotateX(-Math.PI/2).translate(0,0,(terrainWidth-terrainLength)/2);
@@ -781,7 +782,7 @@ function fieldHelicopter(scene,material,shadowMap,panorama) {
 
 // The pool bounds effect draw calls during sustained multiplayer use. Each
 // instance represents a short pulse trail, a bloom ring, or a fading shard.
-function fieldEffects(scene) {
+function fieldEffects(scene,gore) {
   const capacity=180, particles=[];
   const geometry=new THREE.IcosahedronGeometry(1,0);
   const material=new THREE.MeshBasicMaterial({color:0xffffff});
@@ -840,24 +841,12 @@ function fieldEffects(scene) {
     }
   }
   function swordCut(part,point,actor){
-    characterBurst(part,new THREE.Vector3().copy(point),new THREE.Vector3(actor.x,actor.y+1.3,actor.z),particle,rng);
+    gore.hit({part,point,from:{x:actor.x,y:actor.y+1.3,z:actor.z}});
   }
 const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lamp','superyacht']);
   let lastChainChipTick=-Infinity;
   function shot(s,sourceVehicle,world) {
-    if(s.weapon==='bodyBlast'){
-      const center=new THREE.Vector3().copy(s.to);
-      const size=s.size;
-      for(let i=0;i<28;i++){
-        const angle=i*2.4+rng()*.42,speed=(1.4+3.2*rng())*size;
-        const velocity=new THREE.Vector3(Math.cos(angle)*speed,(1.4+rng()*3.6)*size,Math.sin(angle)*speed);
-        const chunk=i%3===0,radius=(chunk?.07+rng()*.09:.027+rng()*.04)*size;
-        particle(center.clone(),velocity,new THREE.Vector3(radius,radius*(chunk?.62:1.35),radius*1.4),
-          chunk?(i%2?0x822b38:0xbb606b):0xa51d30,chunk?3.5+rng()*1.7:.35+rng()*.4);
-        if(chunk)particles.at(-1).settleY=groundHeight(center.x,center.z,center.y)+radius*.45;
-      }
-      return;
-    }
+    if(s.weapon==='bodyBlast'){gore.blast(s.to,s.size,world);return;}
     if(s.weapon==='ember'){fireView.pulse(s);return;}
     if(s.weapon==='molotov'){
       const at=new THREE.Vector3().copy(s.to);at.y+=.075;
@@ -877,7 +866,9 @@ const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lam
       return;
     }
     const a=new THREE.Vector3(s.from.x,s.from.y,s.from.z), b=new THREE.Vector3(s.to.x,s.to.y,s.to.z);
-    if(s.injury)characterBurst(s.injury,s.injuryPoint ? new THREE.Vector3().copy(s.injuryPoint) : b,a,particle,rng);
+    const struck=s.hit && (s.hitKind==='player' || s.hitKind==='npc');
+    // Grazes and non-fatal headshots carry no injury name but still bleed.
+    if(s.injury || struck)gore.hit({part:s.injury ?? null,point:s.injuryPoint ?? b,from:a,targetId:s.targetId,headshot:s.headshot,world});
     if(s.hitKind==='dolphin' || s.hitKind==='manatee' || s.hitKind==='shark' || s.hitKind==='gull')return;
     if((s.hitKind==='player' || s.hitKind==='npc') && s.weapon!=='missile')return;
     if(CITY && isHelicopterKind(sourceVehicle) && (s.weapon==='turret' || s.weapon==='pilotGun')){
@@ -1200,11 +1191,11 @@ function updateSwimRipples(avatar,state) {
   }
 }
 
-function pose(avatar,state,dt,seated,station,doors,tick) {
-  if(state.fall?.joints) {poseRagdoll(avatar,state,dt);return;}
+function pose(avatar,state,dt,seated,station,doors,tick,world) {
+  const animate=()=>{poseRig(avatar,state,dt,seated,station,doors,tick);riderPose(avatar,state);};
+  if(!seated && !station && ragdollWanted(avatar,state)) {poseRagdoll(avatar,state,dt,world,animate);return;}
   releaseRagdoll(avatar);
-  poseRig(avatar,state,dt,seated,station,doors,tick);
-  riderPose(avatar,state);
+  animate();
   updateSwimRipples(avatar,state);
 }
 
@@ -1355,7 +1346,9 @@ export function createScene(canvas) {
   const helicopterModels=Object.fromEntries(helicopterKinds.filter(kind=>CITY || kind==='heli').map(kind=>[kind,fieldHelicopter(scene,material,shadowMap,panorama)]));
 
   scene.add(camera);
-  const updateSpears=CITY?spearfishingView(scene):null;
+  // A speared fish leaves a small, short-lived cloud where the spear struck it.
+  const updateSpears=CITY?spearfishingView(scene,last=>swimmerImpacts.event({to:last.to,tick:last.tick,
+    waterline:MAP.waterY,size:last.catch.trophy?.55:.38,id:last.tick},last.tick)):null;
   const drawCapsules=airborneCapsules(scene,Batch);
   const sightModels=carriedEquipment(camera,scene,Batch);
   // Keep the Colt's iron sight centered on the aim dot without crowding the camera.
@@ -1368,12 +1361,14 @@ export function createScene(canvas) {
   sightModels[3].position.set(.136,-.240,-.55);
   camera.remove(sightModels[2]);
   sightModels[2]=scopedEyepiece(camera,Batch);
-  const effects=fieldEffects(scene);
+  const avatars=new Map();
+  const gore=goreView(scene,{random:random(51823),avatars});
+  const effects=fieldEffects(scene,gore);
   const showSwordContacts=arcadeSwordContacts(scene,effects.swordCut);
   const updateMissiles=missileView(scene,Batch,effects.trail);
   const parked={...HELIPAD,y:groundHeight(HELIPAD.x,HELIPAD.z),yaw:0,pilot:null,grounded:true};
   let lastFocus=null;
-  const avatars=new Map(), target=new THREE.Vector3(), boom=new THREE.Vector3();
+  const target=new THREE.Vector3(), boom=new THREE.Vector3();
   const desired=new THREE.Vector3(), sideways=new THREE.Vector3();
   let clock=0,lastWidth=0,lastHeight=0,ready=false;
   function resize(){
@@ -1422,7 +1417,7 @@ export function createScene(canvas) {
   }
   let roverBoom = null, bailoutOrbit = 0, indoorAngle=0, interiorBlend=0, footBoom=null;
   function removeAvatar(a) {
-    clearLostParts(a);
+    clearLostParts(a);gore.forget(a);
     a.label.dispose();
     if(a.diveSpray){
       const [ring,drops]=a.diveSpray.children;
@@ -1677,7 +1672,7 @@ export function createScene(canvas) {
         const crewSeat=heliCrew ? helicopterModels[crewKind].crewSeat(heliPilot) : null;
         const posedState=heliCrew ? {...state,x:crewSeat.x,y:crewSeat.y,z:crewSeat.z,yaw:crewHeli.yaw,moving:false,grounded:false,swimming:false,parachute:'packed'} :
           skipper ? {...state,...yachtHelmFeet(world.yacht),yaw:world.yacht.yaw,moving:false} : state;
-        pose(a,posedState,dt,seated,station,world.doors,state.id===local.id?attackTick:remoteAttackTick);
+        pose(a,posedState,dt,seated,station,world.doors,state.id===local.id?attackTick:remoteAttackTick,world);
         if(heliCrew){
           a.root.rotation.set(crewHeli.pitch||0,-crewHeli.yaw,crewHeli.roll||0,'YXZ');
           a.root.scale.multiplyScalar(.60);
@@ -1714,10 +1709,18 @@ export function createScene(canvas) {
       }
       if(a.nathan)poseNathan(a);
       applyLostParts(a,state,scene,world.hp,dt);
+      gore.trackActor(a,state,world);
     }
     showSwordContacts(players,local,attackTick,remoteAttackTick);
     updateDogs?.(world.dogs,avatars,local,dt,clock,attackTick);
     contacts.end(world,local);
+    // Held projectors keep a small igniter flame alight at the nozzle.
+    if(sightModels[4].visible){sightModels[4].updateWorldMatrix(true,false);effects.fireView.pilot(sightModels[4].localToWorld(pilotPoint.fromArray(emberPilot)));}
+    for(const a of avatars.values()){
+      const tool=a.tools?.[4];
+      if(!tool?.visible || !a.root.visible || (sightModels[4].visible && a===avatars.get(local.id)) || Math.hypot(a.root.position.x-local.x,a.root.position.z-local.z)>30)continue;
+      tool.updateWorldMatrix(true,false);effects.fireView.pilot(tool.localToWorld(pilotPoint.fromArray(emberPilot)));
+    }
     effects.fireView.finishActors();
     distant?.finish();
     for(const [key,a] of avatars) if(!live.has(key)){removeAvatar(a);avatars.delete(key);}
@@ -1913,7 +1916,7 @@ export function createScene(canvas) {
     }
     updateGulls?.(world.gulls,local,world.simTick,dt);
     updateDogSpray?.(world.sharks,local,world.dogs,attackTick);
-    updateFish?.(camera.position,attackTick,world.spearedFish);
+    updateFish?.(camera.position,attackTick,world.spearedFish,world.fishStartle);
     updateSpears?.(players,local,view.spearSight,attackTick,avatars.get(local.id));
     updateDolphins?.(world.dolphins,local,world.simTick,dt);
     swimmerImpacts.frame(local,dt);
@@ -1934,6 +1937,7 @@ export function createScene(canvas) {
     }
     pendingMuzzles.length=0;
     updateRounds(world.bullets,visibleMuzzle,localActorId);
+    gore.update(dt,camera,world);
     const drawStart=profileFrames?performance.now():0;
     if((localDefeat || exploring) && camera.position.y<cameraWater){
       if(!diveBackdrop){
@@ -1990,7 +1994,7 @@ export function createScene(canvas) {
       if(shot.weapon==='ember'){
         const tool=shot.shooter===localActorId && sightModels[4].visible ? sightModels[4] : avatars.get(shot.shooter)?.tools[4];
         if(tool){
-          const from=tool.localToWorld(new THREE.Vector3(0,.095,-.451));
+          const from=tool.localToWorld(new THREE.Vector3().fromArray(emberNozzle));
           // A close wall can be between the server origin and the visual nozzle.
           const toward=new THREE.Vector3().subVectors(shot.to,shot.from);
           if(toward.dot(new THREE.Vector3().subVectors(shot.to,from))>0){
@@ -2001,7 +2005,7 @@ export function createScene(canvas) {
       effects.shot(shot,shot.source,displayedWorld);
     }
   }
-  return {resetSurfaceMarks(){pendingMuzzles.length=0;marks.reset();swimmerImpacts.clear();},setLighting:lighting.setLevel,render,resize,aimAt,showShots,glassBurst:effects.glassBurst,dispose(){scene.traverse(node=>{
+  return {resetSurfaceMarks(){pendingMuzzles.length=0;marks.reset();swimmerImpacts.clear();gore.clear();},setLighting:lighting.setLevel,render,resize,aimAt,showShots,glassBurst:effects.glassBurst,dispose(){scene.traverse(node=>{
     if(node.isMesh){node.skeleton?.dispose();node.geometry.dispose();node.material.map?.dispose();node.material.dispose();}
   });shadowMap.dispose();renderer.dispose();}};
 }

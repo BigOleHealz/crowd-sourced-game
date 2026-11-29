@@ -19,3 +19,8 @@ for(let i=0;i<62;i++){
 assert.equal(v.doors.lamps[0],0);assert(r.z<p.z-2 && !r.wrecked);
 assert(!newExpedition().doors.lamps);
 console.log('PASS streetlamp HP, game rounds, pickup clearance, fresh world.');
+const {lampPools}=await import('../public/street-lamp-view.js');
+const {groundHeight}=await import('../public/world.js');
+for(const lamp of streetLamps)for(const pool of lampPools(lamp))
+  assert(Math.abs(pool.y-groundHeight(pool.x,pool.z,3))<.06,`night pool sits on the ground at ${pool.x},${pool.z}`);
+console.log('PASS street lamp night pools rest on road and pavement.');
