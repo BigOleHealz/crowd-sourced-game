@@ -152,3 +152,54 @@ Every recording in this folder comes from [Freesound](https://freesound.org) and
 | [Waves on a sand bar](https://freesound.org/people/plantmonkey/sounds/459813/) | plantmonkey |
 | [Ambiance Fire Loop](https://freesound.org/people/Nox_Sound/sounds/472591/) | Nox_Sound |
 | [Foley Object FlameThrower Loop Stereo](https://freesound.org/people/Nox_Sound/sounds/563138/) | Nox_Sound |
+
+## Round 2 additions
+
+The molotov takes layer a bottle smash with a slice of the flamethrower loop credited above. Every file also has an AAC (`.m4a`) copy for browsers that cannot decode Opus.
+
+### Melee (`melee/`)
+
+| Recording | Recordist |
+| --- | --- |
+| [Wooden Stick Swing 1 1](https://freesound.org/people/Joao_Janz/sounds/485274/) | Joao_Janz |
+| [Swing 1 9](https://freesound.org/people/Joao_Janz/sounds/485275/) | Joao_Janz |
+| [Wooden Stick Swing 1 7](https://freesound.org/people/Joao_Janz/sounds/485270/) | Joao_Janz |
+| [Swing 1 2](https://freesound.org/people/Joao_Janz/sounds/485259/) | Joao_Janz |
+| [Punch 1 5](https://freesound.org/people/Joao_Janz/sounds/483985/) | Joao_Janz |
+| [Punch 1 4](https://freesound.org/people/Joao_Janz/sounds/483978/) | Joao_Janz |
+| [Punch 1 6](https://freesound.org/people/Joao_Janz/sounds/483984/) | Joao_Janz |
+| [Punch 1 2](https://freesound.org/people/Joao_Janz/sounds/483980/) | Joao_Janz |
+| [Bat Hit 7 FF097](https://freesound.org/people/martinimeniscus/sounds/162883/) | martinimeniscus |
+| [Bat Hit 9 FF095](https://freesound.org/people/martinimeniscus/sounds/162886/) | martinimeniscus |
+| [Bat Hit 18 FF086](https://freesound.org/people/martinimeniscus/sounds/162885/) | martinimeniscus |
+| [Bat Hit 4 FF100](https://freesound.org/people/martinimeniscus/sounds/162867/) | martinimeniscus |
+| [Bullet Hit - Body (3)](https://freesound.org/people/FilmmakersManual/sounds/522315/) | FilmmakersManual |
+| [Bullet Hit - Body (10)](https://freesound.org/people/FilmmakersManual/sounds/522313/) | FilmmakersManual |
+| [Bullet - Hit Body (6)](https://freesound.org/people/FilmmakersManual/sounds/522501/) | FilmmakersManual |
+| [Bullet - Hit Body (8)](https://freesound.org/people/FilmmakersManual/sounds/522503/) | FilmmakersManual |
+
+### Molotov, splashes and bullet whiz-bys (`impacts/`)
+
+| Recording | Recordist |
+| --- | --- |
+| [Bottle Smash FF165](https://freesound.org/people/martinimeniscus/sounds/163051/) | martinimeniscus |
+| [Bottle Smash FF184](https://freesound.org/people/martinimeniscus/sounds/163137/) | martinimeniscus |
+| [Bottle Smash FF168](https://freesound.org/people/martinimeniscus/sounds/163056/) | martinimeniscus |
+| [Water Splash 01](https://freesound.org/people/aglinder/sounds/264483/) | aglinder |
+| [Water 1](https://freesound.org/people/timgormly/sounds/151278/) | timgormly |
+| [Big Water Splash](https://freesound.org/people/qubodup/sounds/442773/) | qubodup |
+| [Large Splash](https://freesound.org/people/roboroo/sounds/436792/) | roboroo |
+| [Bullet Flyby (2)](https://freesound.org/people/FilmmakersManual/sounds/522275/) | FilmmakersManual |
+| [Bullet Flyby (5)](https://freesound.org/people/FilmmakersManual/sounds/522278/) | FilmmakersManual |
+| [Bullet Flyby (1)](https://freesound.org/people/FilmmakersManual/sounds/522279/) | FilmmakersManual |
+| [Bullet Flyby (3)](https://freesound.org/people/FilmmakersManual/sounds/522280/) | FilmmakersManual |
+| [Bullet Flyby (4)](https://freesound.org/people/FilmmakersManual/sounds/522281/) | FilmmakersManual |
+| [Whizzby](https://freesound.org/people/Daleonfire/sounds/505238/) | Daleonfire |
+
+### Vehicle crashes (`vehicles/`)
+
+| Recording | Recordist |
+| --- | --- |
+| [Clank Car Crash Collision](https://freesound.org/people/qubodup/sounds/151624/) | qubodup |
+| [Fast Collision Reverb](https://freesound.org/people/qubodup/sounds/332057/) | qubodup |
+| [Collision](https://freesound.org/people/qubodup/sounds/332058/) | qubodup |

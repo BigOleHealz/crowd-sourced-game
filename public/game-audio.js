@@ -349,7 +349,7 @@ export function createGameAudio(button,slider,level,caption) {
     listenerSpace=acousticSpace(null,null);
     for(const key of venuePlayers.keys())stopVenue(key);
     for(const v of voices)v.source.stop();
-    voices.clear();loops.clear();walking.reset();nextEnvironment=0;lastJetRange=null;lastPatrol=null;
+    voices.clear();loops.clear();walking.reset();passing.clear();nextEnvironment=0;lastJetRange=null;lastPatrol=null;
     lastGlass=world?.doors?.glassSeq??0;
     lastTree=world?.doors?.treeSeq??0;
     lastWall=world?.doors?.wallSeq??0;
@@ -760,9 +760,29 @@ export function createGameAudio(button,slider,level,caption) {
       if(landing)burst(name,foot,listener,yaw,.4*gain,seed*31+7);
     });
   }
+  // A supersonic round passing close cracks once, at its nearest point.
+  const passing=new Map();
+  function flybys(listener,yaw,bullets,localId){
+    if(!audible() || !listener)return;
+    const live=new Set();
+    for(const b of bullets??[]){
+      if(b?.id==null || b.shooter===localId)continue;
+      live.add(b.id);
+      const d=Math.hypot(b.x-listener.x,b.y-(listener.y+1.5),b.z-listener.z);
+      const seen=passing.get(b.id);
+      if(!seen){passing.set(b.id,{min:d,at:{x:b.x,y:b.y,z:b.z},done:false});continue;}
+      if(seen.done)continue;
+      if(d<seen.min){seen.min=d;seen.at={x:b.x,y:b.y,z:b.z};continue;}
+      if(seen.min<4.5 && d>seen.min+.05){
+        seen.done=true;
+        burst('bullet-flyby',seen.at,listener,yaw,.75*(1.2-seen.min/6),Number(b.id)||0);
+      }
+    }
+    for(const key of passing.keys())if(!live.has(key))passing.delete(key);
+  }
   function toggleMute() {
     settings.muted=!settings.muted;
     save();
   }
-  return {unlock,reset,events,footsteps,melee,spears,engines,trafficEngines,patrolSiren,roadTires,jetEngine,tankEngine,yachtEngine,toggleMute};
+  return {unlock,reset,events,footsteps,flybys,melee,spears,engines,trafficEngines,patrolSiren,roadTires,jetEngine,tankEngine,yachtEngine,toggleMute};
 }
