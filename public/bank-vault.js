@@ -9,10 +9,16 @@ export const vaultFloor=.824;
 export const drillSeconds=36,drillJams=[.34,.68],fuseSeconds=5,vaultOpenSeconds=120,vaultLockSeconds=150;
 export const grabSeconds=1.5,bagCapacity=2000,chargeRadius=3.4,chargeDamage=70;
 export const cartCash=200,barValue=400;
+// Quiet approach: cut the alarm in the security office before drilling.
+export const silentSeconds=30,hostageSeconds=20,escalateSeconds=30;
 
 const world=(u,v)=>({x:bankSite.x+u,z:bankFront+v});
 // Work happens on the antechamber side of the door.
 export const vaultDoorSpot={...world(0,vaultFrontV-1.2),y:vaultFloor};
+export const alarmPanel={...world(-5.15,11.3),y:vaultFloor};
+export function atAlarmPanel(feet){
+  return steady(feet) && Math.abs(feet.y-vaultFloor)<.42 && Math.hypot(feet.x-alarmPanel.x,feet.z-alarmPanel.z)<=1.0;
+}
 export const vaultDoorCenter={...world(0,vaultFrontV),y:vaultFloor+1.0};
 // Loot ids are bit positions in vault.loot: six carts then four bars.
 export const vaultLoot=[
@@ -70,6 +76,12 @@ export const bagValue=bag=>bag?bag.cash+bag.gold*barValue:0;
 export function vaultPrompt(vault,feet,me){
   if(!vault)return null;
   const bag=me?.loot??0;
+  if(atAlarmPanel(feet)){
+    if(vault.alarm)return {action:null,label:null,detail:'Alarm panel · Alarm already tripped'};
+    if(vault.silent)return {action:null,label:null,detail:'Alarm panel · Cut · Drill now for a silent head start'};
+    if(vault.phase==='sealed')return {action:'cut',label:'Cut alarm',detail:'Alarm panel · Cut the vault alarm'};
+    return null;
+  }
   if(atVaultDoor(feet)){
     switch(vault.phase){
       case 'sealed':return {action:'crack',label:'Crack vault',detail:'Vault door · Drill it or plant a charge'};

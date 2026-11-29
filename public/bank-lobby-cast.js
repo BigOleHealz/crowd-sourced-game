@@ -21,10 +21,12 @@ const ease=n=>clamp(n)**2*(3-2*clamp(n));
 export function bankCast(local,world,visual){
   if(!world.bank || visual.phase==='closed' || Math.abs(local.y-.824)>8 || Math.hypot(local.x-bankDesk.x,local.z-bankDesk.z)>18)return empty;
   const {phase,elapsed,threat,reducedMotion}=visual;
-  const retreat=phase==='alarm'
+  const {hostages}=visual;
+  const retreat=hostages==='down' && phase!=='alarm'?1:phase==='alarm'
     ? (reducedMotion?1:ease((elapsed-.58)/1.40))
     : phase==='handoff' || phase==='cooldown'?threat:0;
-  return people.map(person=>({...person,y:.824,hp:100,grounded:true,
+  // Customers left unguarded run out the front and are gone.
+  return people.filter(person=>hostages!=='fled' || person.bankRole==='teller').map(person=>({...person,y:.824,hp:100,grounded:true,
     ...(person.bankRole==='customer'?{
       x:person.x-.91*retreat,z:person.z-.72*retreat,yaw:person.yaw-.66*retreat,
       moving:retreat>0 && retreat<1

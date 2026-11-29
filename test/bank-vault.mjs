@@ -5,7 +5,7 @@ const {blocked}=await import('../public/world.js');
 const {interiorDoors,roomAtFeet}=await import('../public/building-interiors.js');
 const {createBank}=await import('../bank-claim.js');
 const {harborTrade,newWallet}=await import('../harbor-trade.js');
-const {vaultDoorSpot,vaultLoot,vaultPrompt,drillSeconds,fuseSeconds,vaultOpenSeconds,vaultLockSeconds,dropOffs,fullHaul,bagCapacity,inVault}=await import('../public/bank-vault.js');
+const {alarmPanel,silentSeconds,hostageSeconds,escalateSeconds,vaultDoorSpot,vaultLoot,vaultPrompt,drillSeconds,fuseSeconds,vaultOpenSeconds,vaultLockSeconds,dropOffs,fullHaul,bagCapacity,inVault}=await import('../public/bank-vault.js');
 const {newExpedition}=await import('../public/expedition.js');
 const {createWanted}=await import('../public/wanted.js');
 const {stepPatrolCruisers}=await import('../public/patrol-cruisers.js');
@@ -120,4 +120,33 @@ function heist(){
   const {world,bank,players}=heist();
   assert(bank.missile(world,players,{x:bankSite.x,y:1.6,z:bankFront+vaultFrontV-.25},1));
   assert.equal(bank.state.vault.phase,'open');
+}
+
+// Quiet approach: cut the alarm, then the drill runs silent for a while.
+{
+  const {world,bank,join,act,run}=heist(),p=join(1,alarmPanel);
+  world.wanted.set(p,true);
+  assert(!blocked(alarmPanel.x,alarmPanel.y,alarmPanel.z,world.hp,world.doors),'panel spot is walkable');
+  assert.equal(vaultPrompt(bank.state.vault,p.state,{}).action,'cut');
+  act(p,'cut',0);assert(bank.state.vault.silent);
+  p.state={...vaultDoorSpot,grounded:true};
+  act(p,'drill',0);
+  assert.equal(bank.state.vault.alarm,false);assert.equal(world.wanted.view(p,1).stars,0,'no police yet');
+  assert.equal(bank.state.hostages,'calm','customers do not notice a silent job');
+  run(silentSeconds*30+2,()=>{if(bank.state.vault.phase==='jammed')act(p,'restart',0);});
+  assert(bank.state.vault.alarm,'the alarm trips after the head start');
+  assert(world.wanted.view(p,bank.state.vault.since).stars>=3);
+}
+
+// Loud job: hostages flee when unguarded and heat climbs every 30 s.
+{
+  const {world,bank,join,act,run}=heist(),p=join(1);
+  act(p,'drill',0,{pursuit:true});
+  run(1);assert(bank.state.vault.alarm);assert.equal(bank.state.hostages,'down');
+  const heat=()=>world.wanted.view(p,0).stars;
+  const before=heat();
+  run(hostageSeconds*30+20,()=>{if(bank.state.vault.phase==='jammed')act(p,'restart',0);});
+  assert.equal(bank.state.hostages,'fled','nobody watched the lobby');
+  run(escalateSeconds*30,()=>{if(bank.state.vault.phase==='jammed')act(p,'restart',0);});
+  assert(heat()>before,'heat rises during a long loud job');
 }

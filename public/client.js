@@ -838,6 +838,7 @@ function connect() {
       if(road && bump?.damage>0 && bump.id!==road.contactSound?.id){
         roadImpact={message:bump.panel+' impact −'+bump.damage+' HP',until:performance.now()+1800};
       }
+      if(world.bank?.hostages==='down' && m.world.bank?.hostages==='fled' && (world.bank.vault?.opener===id || world.bank.claimant===id))showBankReceipt('The hostages ran. Witnesses are talking.');
       if(world.bank?.claimant===id && m.world.bank?.outcome==='aborted'){
         showBankReceipt('Robbery interrupted. The cash stayed at the branch.');
       }

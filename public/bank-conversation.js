@@ -42,6 +42,7 @@ export function bankBulletin(bank,feet,id,me){
   const vault=bank?.vault;
   if(vault && feet && ['drilling','jammed','fuse','open'].includes(vault.phase) &&
     Math.hypot(feet.x-vaultDoorSpot.x,feet.y-vaultDoorSpot.y,feet.z-vaultDoorSpot.z)<30){
+    if(!vault.alarm)return 'Silent drill · '+vault.progress+'% · The alarm trips soon';
     if(vault.phase==='drilling')return 'Vault breach · Drill '+vault.progress+'% · Guard the rig';
     if(vault.phase==='jammed')return 'Vault breach · Drill jammed at '+vault.progress+'% · Restart it at the door';
     if(vault.phase==='fuse')return 'Vault breach · Charge blows in '+vault.seconds+'s · Stand clear';
