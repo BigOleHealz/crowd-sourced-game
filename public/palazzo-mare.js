@@ -40,15 +40,19 @@ function facade(b,alongX,side,doorways){
   const windowBay=(a,c)=>{
     if(c-a<.35)return;
     const bays=Math.max(1,Math.round((c-a)/3.8)),step=(c-a)/bays;
+    // Stucco piers frame one arched window per bay: tall and narrow upstairs,
+    // broad arched French windows on the ground floor that cars can still enter.
+    const pier=b===mareBase?.35:Math.max(.27,(step-1.7)/2);
     for(let j=0;j<bays;j++){
       const start=a+j*step,end=start+step;
-      course('stone',start,start+.27,.25,lo,hi);
-      course('stone',end-.27,end,.25,lo,hi);
-      course('sill',start+.27,end-.27,.22,lo,lo+.62);
+      course('stone',start,start+pier,.25,lo,hi);
+      course('stone',end-pier,end,.25,lo,hi);
+      course('sill',start+pier,end-pier,.22,lo,lo+.62);
       const sill=mareParts.at(-1);
-      course('glass',start+.27,end-.27,.055,lo+.62,hi-.25);
+      course('glass',start+pier,end-pier,.055,lo+.62,hi-.25);
+      Object.assign(mareParts.at(-1),{alongX,side,window:true});
       sill.sillPaneId=mareParts.at(-1).paneId;
-      course('stone',start+.27,end-.27,.22,hi-.25,hi);
+      course('stone',start+pier,end-pier,.22,hi-.25,hi);
     }
   };
   let start=center-span/2;
@@ -113,6 +117,8 @@ for(const [level,west,east,north,south] of [[4.1,10.32,39.68,-451.18,-436.84],[7
   if(level===7.9)mareGuards.push(rect((west+east)/2,south,east-west,.07,level,level+.94));
 }
 for(const x of [11.0,39.0])mareGuards.push(rect(x,-435.08,.07,3.6,4.12,5.06));
+// The tile roof sits on the penthouse slab; its chunks fall with a collapse.
+export const mareRoof={x:21.8,z:-446.3,w:17.9,d:10.3,bottom:10.9,h:11.45,pitch:.40,color:0xa85f43,kind:'roof'};
 export const mareLoggiaRoof={...rect(25,-435.5,28.2,4.6,3.86,4.12),kind:'slab',flushEdge:true,id:'limestone-loggia'};
 const terraceFixtures=[
   mareLoggiaRoof,
