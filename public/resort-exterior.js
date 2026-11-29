@@ -3,6 +3,7 @@ import {dressPalmaArchitecture} from './palma-architecture.js';
 import {casinoFloor} from './casino-floor-view.js';
 import {palmaLobby} from './palma-lobby-view.js';
 import {palmaPenthouse} from './palma-penthouse-view.js';
+import {palmaTower} from './palma-tower-view.js';
 import {paneBatch} from './pane-damage-view.js';
 import {frontageGlassMaterial} from './frontage-glass-material.js';
 import * as THREE from 'three';
@@ -70,10 +71,10 @@ export function resortExterior(scene,Batch,panorama){
   const litMat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
   const windowMat=frontageGlassMaterial(panorama),panes=paneBatch(glazing);
   // Clear sight into Fan Hall, blue-green reflective suite windows above the limestone podium.
-  windowMat.fragmentShader=windowMat.fragmentShader.replace('reflection*vec3(.91,.98,.96),.105+.49*edge*edge','mix(reflection,vec3(.025,.17,.19),.20),mix(.13,.62,step(26.6,wp.y))+.33*edge*edge');
+  windowMat.fragmentShader=windowMat.fragmentShader.replace('reflection*vec3(.91,.98,.96),.105+.49*edge*edge','mix(reflection,mix(vec3(.025,.17,.19),vec3(.19,.13,.06),step(26.6,wp.y)),mix(.2,.5,step(26.6,wp.y))),mix(.13,.62,step(26.6,wp.y))+.33*edge*edge');
   windowMat.fragmentShader=windowMat.fragmentShader.replace('float edge=1.-abs(dot(v,n));',`float edge=1.-abs(dot(v,n));
     float bay=floor((wp.x+wp.z)*.249),storey=floor((wp.y-26.8)/3.8);
-    float occupied=step(.49,fract(sin(bay*23.17+storey*3.19)*658.21));
+    float occupied=max(step(.49,fract(sin(bay*23.17+storey*3.19)*658.21)),1.25*step(87.4,wp.y));
     float distanceFade=smoothstep(9.,25.,distance(cameraPosition,wp));
     reflection+=skyDarkness*distanceFade*occupied*vec3(.88,.48,.18)*smoothstep(25.,27.,wp.y);`);
   const waterMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.17,metalness:.20});
@@ -199,21 +200,7 @@ export function resortExterior(scene,Batch,panorama){
       blade(stone,j%2?0x346e4a:0x568155,[x,2.26,z],[x+.47*Math.cos(a),2.88+.26*(j%3),z+.47*Math.sin(a)],.24,[0,1,0]);
     }
   }
-  // Facade fins carry the same off-centre crease up to two unequal crown blades.
-  for(const x of [-88.48,-74.02])for(let z=32.2;z<62;z+=1.5){
-    const t=(z-32)/30,peak=t<.5?109-15*t:101.5+(t-.5)*9.4;
-    if(x===-74.02 && z<46 && z>38.5)continue;
-    metal.beam(C.bronze,[x,26.8,z],[x,87.6,z],.12,.22);
-    if(z>39 && z<54)continue;
-    blade(metal,0xb88b50,[x,87.5,z],[x+(x< -80?-.42:.42),peak,z],1.05,[x< -80?-1:1,0,0]);
-    glow.beam(0xf1bf76,[x,peak-.16,z],[x,peak,z+.16],.062);
-  }
-  for(const z of [32,62])for(let i=0;i<=10;i++){
-    const t=i/10,x=-88.5+t*14.5,peak=t<.5?109-15*t:101.5+(t-.5)*9.4;
-    if(z===32 && x>-76.7)continue;
-    blade(metal,C.bronze,[x,88,z],[x,peak,z+(z<40?-.34:.34)],1.15,[0,0,1]);
-    if(i<10){const u=(i+1)/10,next=u<.5?109-15*u:101.5+(u-.5)*9.4;glow.beam(C.light,[x,peak,z],[x+1.45,next,z],.11);}
-  }
+  palmaTower({group,stone,metal,glow,box,disc,ball});
   for(const z of [68,71.5,75.7])box(metal,C.bronze,-27.92,2.87,z,.13,4.1,.13);
   sign(group,'P A L M A   D E   S A L',-68.86,5.6,44,6.7,Math.PI/2);
   sign(group,'S A L T   A R C A D E',-54,5.75,95.1,8.8);
@@ -236,6 +223,8 @@ export function resortExterior(scene,Batch,panorama){
       return;
     }
     if(kind==='jamb'||kind==='stoneBand'){
+      // Above the podium the floor spandrels turn dark bronze so the ivory piers read vertical.
+      if(p.facade && kind==='stoneBand' && base>26.7 && base<100){box(metal,0x8f6d45,x,mid,z,w,h,d);return;}
       box(stone,color,x,mid,z,w,h,d);
       if(kind==='stoneBand' && h>.40 && Math.max(w,d)>1.1){
         box(metal,C.bronze,x,base+h-.09,z,w+.015,.045,d+.015);
