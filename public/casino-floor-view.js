@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {resortLevels} from './grand-resort-layout.js';
-import {arcadeDecks} from './palma-site.js';
+import {arcadeDecks,cascadeVoid} from './palma-site.js';
+import {grandCascade} from './casino-waterfall-view.js';
 
 // Salt Arcade gaming floors. Collision still comes from the layout parts; this
 // module only replaces their look. Everything shares a handful of batched meshes
@@ -293,11 +294,14 @@ export function casinoFloor({group,Batch,stoneMat,metalMat,litMat,glow:exteriorG
     const top=n===0?6.58:n===1?11.58:16.6,y=top-.1;
     for(const r of arcadeDecks){
       const x0=r.x-r.w/2,z0=r.z-r.d/2,nx=Math.round(r.w/3.1),nz=Math.round(r.d/3.1),sx=r.w/nx,sz=r.d/nz;
-      for(let i=0;i<=nx;i++)box(solid,0x3b2a22,x0+i*sx,y,r.z,.22,.2,r.d);
-      for(let j=0;j<=nz;j++)box(solid,0x3b2a22,r.x,y,z0+j*sz,r.w,.2,.22);
+      // The cascade rises through the two lower ceilings; their grid stops at its void.
+      const cut=n<2 && r.x+r.w/2>cascadeVoid.x ? cascadeVoid.x-cascadeVoid.w/2 : r.x+r.w/2;
+      for(let i=0;i<=nx;i++)if(x0+i*sx<=cut+.01)box(metal,0xa98440,x0+i*sx,y,r.z,.22,.2,r.d);
+      for(let j=0;j<=nz;j++)box(metal,0xa98440,(x0+cut)/2,y,z0+j*sz,cut-x0,.2,.22);
       for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
         const cx=x0+(i+.5)*sx,cz=z0+(j+.5)*sz;
         if(holes.some(([a,b,c,e])=>cx>a-1 && cx<c+1 && cz>b-1 && cz<e+1))continue;
+        if(n<2 && cx+sx*.32>cut)continue;
         box(metal,brass,cx,top-.03,cz,sx*.64,.03,sz*.64);
         box(glow,(i+j)%2?0xfff0d2:0xffe6bb,cx,top-.055,cz,sx*.52,.02,sz*.52);
       }
@@ -346,14 +350,15 @@ export function casinoFloor({group,Batch,stoneMat,metalMat,litMat,glow:exteriorG
 
   const interior=new THREE.Group();interior.name='Salt Arcade gaming floor';group.add(interior);
   interior.add(carpetMesh);
+  const cascade=grandCascade({interior,solid,metal,glow,box,disc,ball});
   solid.mesh(interior,stoneMat);metal.mesh(interior,metalMat);glow.mesh(interior,litMat,false);
   const screenMesh=screens.mesh(interior,screenMat,false);if(screenMesh)screenMesh.name='Salt Arcade screens and signs';
   outside.mesh(group,signMat,false);
   for(const geo of [cube,disc,ball,ring,half,circle,wheelDisc,...Object.values(planes)])geo.dispose();
   return {
-    handles:p=>handled.has(p),
+    handles:p=>handled.has(p)||!!p.cascade,
     update(dt,local){
-      pulse.value=(pulse.value+dt)%600;
+      pulse.value=(pulse.value+dt)%600;cascade.update(dt);
       interior.visible=Math.hypot(local.x+54,local.z-82)<80 && local.y<24;
     },
   };

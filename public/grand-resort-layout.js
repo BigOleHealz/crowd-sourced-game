@@ -1,5 +1,5 @@
 import {hotelShaft} from './hotel-lifts.js';
-import {fanHall,arcade,supper,tower,bridge,fanDecks,arcadeDecks,supperDeck,bridgeDeck,atriumVoid,levelY,floorNames,rect,inside,pool,poolTerrace,doors,falls} from './palma-site.js';
+import {cascadeVoid,cascadeBasin,fanHall,arcade,supper,tower,bridge,fanDecks,arcadeDecks,supperDeck,bridgeDeck,atriumVoid,levelY,floorNames,rect,inside,pool,poolTerrace,doors,falls} from './palma-site.js';
 
 export const grandStoryY=n=>levelY[n]??100.8;
 export const grandTop=100.8, GRAND_STORIES=levelY.length;
@@ -123,7 +123,13 @@ function layout(l){
   }
   if(n<3){
     const base=n?y:.8,roof=n===2?16.8:grandStoryY(n+1);
-    slabs(arcadeDecks,[rect(-54.7,71.95,-52.7,73.95),...(n?[saltStair]:[])],base,'arcade');
+    slabs(arcadeDecks,[rect(-54.7,71.95,-52.7,73.95),...(n?[saltStair,cascadeVoid]:[])],base,'arcade');
+    const v=cascadeVoid;
+    if(n){
+      // Glass-and-gold balustrades close the cascade void on both upper decks.
+      for(const part of [{x:v.x-v.w/2-.05,z:v.z,w:.1,d:v.d},{x:v.x,z:v.z-v.d/2-.05,w:v.w,d:.1},{x:v.x,z:v.z+v.d/2+.05,w:v.w,d:.1}])
+        l.parts.push({kind:'rail',...part,base,h:1.1,color:C.bronze,cascade:true});
+    }else l.parts.push({kind:'basin',...cascadeBasin,base,h:.5,color:C.dark,cascade:true});
     shell(arcade,base,roof,n?[{...galleryDoor,z:70}]:[doors.arcadeWest,doors.arcadeNorth,doors.arcadeEast,doors.arcadeBay,{x:-62.4,z:70,width:2.1,axis:'x'}]);
     if(n){
       slabs([bridgeDeck],[],y,'bridge');

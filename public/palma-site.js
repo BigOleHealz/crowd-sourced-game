@@ -37,6 +37,9 @@ export const fanDecks=[rect(-88.5,32,-74,62),rect(-74,35.5,-69,52)];
 export const arcadeDecks=[rect(-73,70,-48,95),rect(-48,76,-35,95)];
 export const supperDeck=rect(-28,66.5,-9,77.25),bridgeDeck=rect(-73,52,-69.7,70);
 export const atriumVoid=rect(-87.8,38.1,-72.8,49.9);
+// The Salt Arcade's triple-height cascade: a void through both upper decks on the
+// east wall, over a raised basin on the gaming floor.
+export const cascadeVoid=rect(-38,77.2,-35,93.8),cascadeBasin=rect(-39.5,76.6,-35,94.4);
 export const poolTerrace=rect(-74,30.25,-64.6,45.3);
 export const pool=rect(-71.85,32.0,-66.45,39.0);
 export const falls=[39.3,48.8];
