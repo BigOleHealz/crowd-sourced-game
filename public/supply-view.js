@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CITY, groundHeight } from './world.js';
-import { DEPOT, OUTPOST, supplyGuidance } from './supply-run.js';
+import { DEPOT, OUTPOST, clock, supplyGuidance } from './supply-run.js';
 
 export function createSupplyView(scene) {
   const group = new THREE.Group();
@@ -86,7 +86,9 @@ export function updateSupplyHud(world, local, id, touch=false) {
   const turn = guide.point && Math.atan2(guide.point.x-local.x, local.z-guide.point.z);
   const dir = bearings[(Math.round(turn/(Math.PI/4))+8)%8];
   const distance = guide.point && Math.round(Math.hypot(guide.point.x-local.x,guide.point.z-local.z));
-  document.getElementById('supply-step').textContent = 'Supply run ' + (delivered + (stage !== 'complete' ? 1 : 0)) + ' · ' + captions[stage];
+  const {time, running, best} = world.mission;
+  const timer = running ? ' · ' + clock(time) + (best != null ? ' / best ' + clock(best) : '') : '';
+  document.getElementById('supply-step').textContent = 'Supply run ' + (delivered + (stage !== 'complete' ? 1 : 0)) + ' · ' + captions[stage] + timer;
   document.getElementById('supply-name').textContent = guide.label;
   document.getElementById('supply-action').textContent = guide.action;
   document.getElementById('supply-bearing').textContent = guide.point ? dir + ' · ' + distance + ' m' : '';
