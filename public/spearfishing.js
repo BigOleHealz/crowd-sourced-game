@@ -1,10 +1,11 @@
-import {fishPose,fishSchools,fishSpecies} from './reef-fish.js';
+import {fishPose,fishSchools,fishSpecies,startleSeconds,trophyScale} from './reef-fish.js';
 import {sharkContact,damageShark} from './shark-swim.js';
 import {dolphinContact,damageDolphin} from './dolphin-swim.js';
 import {manateeContact,damageManatee} from './manatee-swim.js';
 
 export const spearRange=9;
-const recoveryTicks=30, restockTicks=45*30, animalDamage=40;
+export const spearReloadTicks=30;
+const restockTicks=45*30, animalDamage=40, startleRadius=3.5;
 
 export const reefFishKey=(schoolIndex,fishIndex)=>schoolIndex+'-'+fishIndex;
 export const spearOrigin=state=>({x:state.x,y:state.y+.45,z:state.z});
@@ -27,9 +28,27 @@ function fishContact(from,dir,center,pose,species){
 }
 
 export function clearReturnedFish(world,tick){
+  if(world.fishStartle){
+    for(const i in world.fishStartle)if(tick-world.fishStartle[i].tick>=startleSeconds*30)delete world.fishStartle[i];
+    if(!Object.keys(world.fishStartle).length)delete world.fishStartle;
+  }
   if(!world.spearedFish)return;
   for(const key in world.spearedFish)if(world.spearedFish[key]<=tick)delete world.spearedFish[key];
   if(!Object.keys(world.spearedFish).length)delete world.spearedFish;
+}
+
+// Startle each calm school the spear passes close to, from the nearest point on its path.
+// A school already fleeing keeps its current escape so its fish never jump.
+function startleSchools(world,from,to,tick){
+  const dx=to.x-from.x,dz=to.z-from.z,len2=dx*dx+dz*dz;
+  for(const [i,school] of fishSchools.entries()){
+    const prior=world.fishStartle?.[i];
+    if(prior && tick-prior.tick<startleSeconds*30)continue;
+    const u=len2?Math.min(1,Math.max(0,((school.x-from.x)*dx+(school.z-from.z)*dz)/len2)):0;
+    const x=from.x+u*dx,z=from.z+u*dz;
+    if(Math.hypot(school.x-x,school.z-z)>Math.max(school.rx,school.rz)+startleRadius)continue;
+    (world.fishStartle??={})[i]={tick,x:Math.round(x*100)/100,z:Math.round(z*100)/100};
+  }
 }
 
 export function spearCast(world,player,input,tick,waterY,floorAt){
@@ -37,7 +56,7 @@ export function spearCast(world,player,input,tick,waterY,floorAt){
     !Number.isSafeInteger(input.seq) || input.seq<1 || input.seq<=(player.spearSeq??0) ||
     !Number.isFinite(input.aimYaw) || !Number.isFinite(input.aimPitch) || Math.abs(input.aimPitch)>Math.PI/2)return false;
   player.spearSeq=input.seq;
-  if(tick-(player.spearfishing?.last.tick??-Infinity)<recoveryTicks)return false;
+  if(tick-(player.spearfishing?.last.tick??-Infinity)<spearReloadTicks)return false;
 
   const from=spearOrigin(player.state),pitch=input.aimPitch,yaw=input.aimYaw,flat=Math.cos(pitch);
   const dir={x:Math.sin(yaw)*flat,y:Math.sin(pitch),z:-Math.cos(yaw)*flat};
@@ -54,11 +73,11 @@ export function spearCast(world,player,input,tick,waterY,floorAt){
     for(let j=0;j<school.count;j++){
       const key=reefFishKey(i,j);
       if(world.spearedFish?.[key]>tick)continue;
-      const pose=fishPose(school,j,tick/30);
+      const pose=fishPose(school,j,tick/30,{},world.fishStartle?.[i]);
       const distance=fishContact(from,dir,{x:pose.x,y:waterY-pose.depth,z:pose.z},pose,spec);
       if(distance<reach){
         reach=distance;
-        hit={key,species:school.species,lengthCm:Math.round(spec.length*pose.scale*100)};
+        hit={key,species:school.species,lengthCm:Math.round(spec.length*pose.scale*100),trophy:pose.scale>=trophyScale};
       }
     }
   }
@@ -80,6 +99,7 @@ export function spearCast(world,player,input,tick,waterY,floorAt){
   }
   const stats=player.spearfishing??={score:0,count:0,log:[]};
   stats.last={tick,from,to:point(reach)};
+  startleSchools(world,from,stats.last.to,tick);
   if(animalHit){
     stats.last.hitKind=animalHit.kind;
     stats.last.hitHp=animalHit.states[animalHit.index].hp;
@@ -87,8 +107,14 @@ export function spearCast(world,player,input,tick,waterY,floorAt){
   }
   if(hit){
     (world.spearedFish??={})[hit.key]=tick+restockTicks;
-    const landed={species:hit.species,lengthCm:hit.lengthCm,points:hit.lengthCm,tick};
-    stats.count++;stats.score+=landed.points;
+    const points=Math.round(hit.lengthCm*fishSpecies[hit.species].value*(hit.trophy?1.5:1));
+    const landed={species:hit.species,lengthCm:hit.lengthCm,points,tick,...(hit.trophy && {trophy:true})};
+    const best=stats.best??={};
+    if(hit.lengthCm>(best[hit.species]??0)){
+      if(best[hit.species])landed.best=true;
+      best[hit.species]=hit.lengthCm;
+    }
+    stats.count++;stats.score+=points;
     stats.last.catch=landed;stats.log.unshift(landed);stats.log.length=Math.min(5,stats.log.length);
   }
   return true;

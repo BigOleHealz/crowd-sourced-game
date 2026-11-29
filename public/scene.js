@@ -13,7 +13,7 @@ import {marketStockView} from './market-stock-view.js';
 import {airborneCapsules} from './molotov-view.js';
 import {poseVolleyball,volleyballActors,volleyballLooks,volleyballView} from './volleyball-view.js';
 import {volleyballMember} from './volleyball-court.js';
-import {carriedEquipment,scopedEyepiece} from './carried-equipment.js';
+import {carriedEquipment,scopedEyepiece,emberNozzle,emberPilot} from './carried-equipment.js';
 import {arcadeMeleeEquipment,arcadeSwordContacts} from './arcade-melee-view.js';
 import {isArcadeMelee} from './arcade-melee-feedback.js';
 import {inClub} from './club-lucero.js';
@@ -204,7 +204,7 @@ export class Batch {
   }
 }
 
-const up = new THREE.Vector3(0,1,0);
+const up = new THREE.Vector3(0,1,0), pilotPoint = new THREE.Vector3();
 function addGround(scene,renderer,riverbed) {
   const geo=new THREE.PlaneGeometry(terrainWidth,terrainLength,terrainCols,terrainRows)
     .rotateX(-Math.PI/2).translate(0,0,(terrainWidth-terrainLength)/2);
@@ -1345,7 +1345,9 @@ export function createScene(canvas) {
   const helicopterModels=Object.fromEntries(helicopterKinds.filter(kind=>CITY || kind==='heli').map(kind=>[kind,fieldHelicopter(scene,material,shadowMap,panorama)]));
 
   scene.add(camera);
-  const updateSpears=CITY?spearfishingView(scene):null;
+  // A speared fish leaves a small, short-lived cloud where the spear struck it.
+  const updateSpears=CITY?spearfishingView(scene,last=>swimmerImpacts.event({to:last.to,tick:last.tick,
+    waterline:MAP.waterY,size:last.catch.trophy?.55:.38,id:last.tick},last.tick)):null;
   const drawCapsules=airborneCapsules(scene,Batch);
   const sightModels=carriedEquipment(camera,scene,Batch);
   // Keep the Colt's iron sight centered on the aim dot without crowding the camera.
@@ -1710,6 +1712,13 @@ export function createScene(canvas) {
     showSwordContacts(players,local,attackTick,remoteAttackTick);
     updateDogs?.(world.dogs,avatars,local,dt,clock,attackTick);
     contacts.end(world,local);
+    // Held projectors keep a small igniter flame alight at the nozzle.
+    if(sightModels[4].visible){sightModels[4].updateWorldMatrix(true,false);effects.fireView.pilot(sightModels[4].localToWorld(pilotPoint.fromArray(emberPilot)));}
+    for(const a of avatars.values()){
+      const tool=a.tools?.[4];
+      if(!tool?.visible || !a.root.visible || (sightModels[4].visible && a===avatars.get(local.id)) || Math.hypot(a.root.position.x-local.x,a.root.position.z-local.z)>30)continue;
+      tool.updateWorldMatrix(true,false);effects.fireView.pilot(tool.localToWorld(pilotPoint.fromArray(emberPilot)));
+    }
     effects.fireView.finishActors();
     distant?.finish();
     for(const [key,a] of avatars) if(!live.has(key)){removeAvatar(a);avatars.delete(key);}
@@ -1905,7 +1914,7 @@ export function createScene(canvas) {
     }
     updateGulls?.(world.gulls,local,world.simTick,dt);
     updateDogSpray?.(world.sharks,local,world.dogs,attackTick);
-    updateFish?.(camera.position,attackTick,world.spearedFish);
+    updateFish?.(camera.position,attackTick,world.spearedFish,world.fishStartle);
     updateSpears?.(players,local,view.spearSight,attackTick,avatars.get(local.id));
     updateDolphins?.(world.dolphins,local,world.simTick,dt);
     swimmerImpacts.frame(local,dt);
@@ -1983,7 +1992,7 @@ export function createScene(canvas) {
       if(shot.weapon==='ember'){
         const tool=shot.shooter===localActorId && sightModels[4].visible ? sightModels[4] : avatars.get(shot.shooter)?.tools[4];
         if(tool){
-          const from=tool.localToWorld(new THREE.Vector3(0,.095,-.451));
+          const from=tool.localToWorld(new THREE.Vector3().fromArray(emberNozzle));
           // A close wall can be between the server origin and the visual nozzle.
           const toward=new THREE.Vector3().subVectors(shot.to,shot.from);
           if(toward.dot(new THREE.Vector3().subVectors(shot.to,from))>0){
