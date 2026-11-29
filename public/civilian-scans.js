@@ -6,15 +6,34 @@ import {CITY} from './world.js';
 
 // Rocketbox scans for people with a fixed role (see civilians/SOURCES.txt).
 export const policeScanModels={male:6,female:7};
-export const roleScanModels={'bank-elena':8,'bank-andre':9,'bank-marta':10,'rival-marisol':11,'rival-della':12};
+export const athleteScanModels={swimMale:19,swimFemale:20,courtFemale:21,courtMale:22};
+export const roleScanModels={
+  'bank-elena':8,'bank-andre':9,'bank-marta':10,'rival-marisol':11,'rival-della':12,
+  // Resort guests.
+  'rival-mateus':13,'rival-simone':14,'rival-lucia':15,'rival-adele':16,'rival-kenji':17,'rival-victor':18,
+  'hoops-maya':athleteScanModels.courtFemale,'hoops-nico':athleteScanModels.courtMale,
+  'beach-marisol':23,
+};
+// Beach volleyball athletes follow volleyballLooks' profile order (maia, diego, rafi, ana, mei, jules, iman, santi).
+const volleyFemale=new Set([0,3,4,6]);
+function volleyballScan(id){
+  const match=/^volley-(\d+)-(\d+)$/.exec(id);
+  if(!match)return;
+  return volleyFemale.has(Number(match[1])*4+Number(match[2])) ? athleteScanModels.swimFemale : athleteScanModels.swimMale;
+}
 
 export function scanModelFor(state,city=CITY){
-  if(state.venue || (state.lostParts && Object.keys(state.lostParts).length))return;
+  if(state.lostParts && Object.keys(state.lostParts).length)return;
   if(state.officer){
     if(!city || typeof state.id!=='string')return;
     return patrolProfile(state.id).cut==='bun' ? policeScanModels.female : policeScanModels.male;
   }
-  return civilianScanLooks[state.id]?.model ?? roleScanModels[state.id];
+  if(typeof state.id!=='string')return;
+  const role=roleScanModels[state.id] ?? volleyballScan(state.id) ?? roleScanModels[state.lookId];
+  if(role)return role;
+  // Club Lucero performers keep their stage models.
+  if(state.venue)return;
+  return civilianScanLooks[state.id]?.model ?? civilianScanLooks[state.lookId]?.model;
 }
 
 export function createCivilianScans(loader=new GLTFLoader()){

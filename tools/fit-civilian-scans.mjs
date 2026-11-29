@@ -25,7 +25,19 @@ const sources = [
   ['business-male-01', '69a2a31535981e441cb692cfe2db82816b317cab75fea1f811ebbdda6dd18cd2'],
   ['female-adult-05', 'face41e20c04cd0f2af8e03d73c8b7f1750ce2be70e99227729a2bf1d4cc69a4'],
   ['female-adult-07', 'fbd98fd26f5a99af42e9ba04532d0eee41567efc5de6451c452fe718136aa3e5'],
-  ['female-adult-13', '75d2ea26d4ae00de890fb0d88e7b1266998d546e260c7b4df7398ecb74bf302f']
+  ['female-adult-13', '75d2ea26d4ae00de890fb0d88e7b1266998d546e260c7b4df7398ecb74bf302f'],
+  // Resort guests, beach and court athletes, beach bartender (civilian-13 onward).
+  ['male-adult-02', '46ade31f43d34e742119238b2969607b8e9a2e7b93335ab99c6a07010e157042'],
+  ['business-female-02', '0fe1c143b27ca1cf7b422e1b41b66c411071cc1376dda7592c214ed279544bbb'],
+  ['female-adult-02', '69e3ee29e19db88d858827828583a0f85bf83f42cee14dbf905d9e48064d7c13'],
+  ['female-adult-09', 'c0b05f6acae3023d492977a7a71b19b25ab01b37ceeda9348a0748daaca4cd1d'],
+  ['business-male-03', '1692418bd5afb07d1b666efb85f259c4d7893a3a78ce066e59e8869aaa8a2575'],
+  ['male-adult-12', '638d835aae7b027e0b72fd560765d18d13ea84879a377ae77dc93298017d94e0'],
+  ['sports-male-01', '397b31d27c64c224d5f18bbd3e22518be22136cebe765d7ebe57549fd577f091'],
+  ['sports-female-01', 'f4fbcd1bafdf6a636f3606efa9af486d47bea3a3d156efa4e2d631310a9bfadf'],
+  ['sports-female-02', '43cd1f1f76a59469c6f54db7b024511470a9794561fe9009430d875fa985410c'],
+  ['sports-male-03', '06a994c0c150beb406b8cfcf274c2e33590df604d54cc7bc3310fb83d30dc3a6'],
+  ['female-adult-15', 'e0448de282d123844e871e1d8c207a7a7fe318d0a8bababce7bc76935347d459']
 ];
 const sourceDirectory = process.argv[2];
 if (!sourceDirectory) throw new Error('Supply the directory containing the engine GLBs.');
@@ -131,7 +143,7 @@ function rigMapping(model, read) {
   const heightRatio = (destShoulder.y - destHip.y) / (shoulder.y - hip.y);
   const torso = translate(new Vector3(0, destHip.y, 0))
     .multiply(new Matrix4().makeScale(1, heightRatio, 1)).multiply(translate(hip.clone().negate()));
-  assign(rig.body, torso, ['Pelvis']);
+  assign(rig.body, torso, ['Pelvis', 'neutral_bone']); // Some exports add an unweighted neutral_bone.
   assign(rig.spine, torso, ['Spine', 'Spine1']);
   assign(rig.upper, torso, ['Spine2', 'Neck', 'L Clavicle', 'R Clavicle']);
   assign(rig.head, torso, names.filter(n => n === 'Head' || /^[LRM][A-Z]/.test(n)));
