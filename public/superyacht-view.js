@@ -4,6 +4,7 @@ import {paneBatch} from './pane-damage-view.js';
 import {yachtRoomDoors} from './yacht-room-doors.js';
 import {cabinTop,lowerStair} from './solana-interior.js';
 import {fitSolanaInterior} from './solana-interior-view.js';
+import {dressSolana} from './solana-dressing.js';
 import * as THREE from 'three';
 import {alpineGlass} from './landscape.js';
 import {yachtKeelY,yachtSections,yachtHalfBeam,yachtStairs,yachtPlatform,yachtLadder,yachtGangway,yachtPad,yachtDeckY,yachtRailRuns,yachtRailTop} from './yacht-layout.js';
@@ -35,7 +36,7 @@ function hullShell(stations){
   const vertices=[],colors=[],indices=[];
   const bands=[[yachtKeelY,.12,0x243238],[-.85,.73,0x273d43],[-.13,.89,0x324c50],
     [.04,.903,0xc8c9bc],[.13,.911,0x56635d],[.20,.919,navy],[1.72,1,navy],
-    [1.79,1.003,0xa79f89],[1.85,1.004,ivory],[2.50,1.008,ivory]];
+    [1.79,1.003,0xc8a96b],[1.85,1.004,ivory],[2.50,1.008,ivory]];
   for(const side of [-1,1])for(let r=1;r<bands.length;r++){
     const first=vertices.length/3;
     for(const [z,w] of stations)for(const [y,width] of [bands[r-1],bands[r]]){
@@ -79,7 +80,7 @@ function deckSurface(stations,height,material,hole){
 
 function nameplate(){
   const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');
-  g.textAlign='center';g.fillStyle='#f2e8d1';g.font='44px Georgia';g.fillText('S O L A N A',256,49);
+  g.textAlign='center';g.fillStyle='#d9bd7c';g.font='44px Georgia';g.fillText('S O L A N A',256,49);
   g.font='15px sans-serif';g.fillText('M I A M I',256,78);
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
   return new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false});
@@ -203,7 +204,7 @@ export function superyachtView(scene,Batch,renderer,panorama){
   const bodyMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.08,side:THREE.DoubleSide});
   fittings.mesh(root,bodyMat,false);stripe.mesh(root,bodyMat,false);
   metal.mesh(root,new THREE.MeshPhongMaterial({vertexColors:true,shininess:98,specular:0xc1cbd1}),false);
-  const updatePanes=cabinGlass.bind(glass.mesh(root,alpineGlass(panorama,{side:THREE.DoubleSide,shininess:100,transparent:true,opacity:.32,depthWrite:false}),false));
+  const updatePanes=cabinGlass.bind(glass.mesh(root,alpineGlass(panorama,{side:THREE.DoubleSide,shininess:100,transparent:true,opacity:.56,depthWrite:false}),false));
   const cabinLeaves=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial({color:0xc0ae8b,roughness:.63}),yachtRoomDoors.length*2);
   const doorPose=new THREE.Object3D(),fractions=yachtRoomDoors.map(()=>0);
   cabinLeaves.count=0;cabinLeaves.frustumCulled=false;root.add(cabinLeaves);
@@ -232,6 +233,7 @@ export function superyachtView(scene,Batch,renderer,panorama){
     for(const f of [0,.5,1])ramp.beam(steel,[start+span*f,2.52-drop*f,z],[start+span*f,3.39-drop*f,z],.045);
   }
   ramp.mesh(gangway,bodyMat,false);
+  const dressing=dressSolana(root,Batch,wood);
   const wake=wakeTrail(scene);
   return (yacht,dt,local)=>{
     root.visible=!!yacht;wake(yacht,dt,local);if(!yacht)return;
@@ -239,7 +241,7 @@ export function superyachtView(scene,Batch,renderer,panorama){
     const sink=sinkingHull(yacht,15.8,9);
     root.position.set(yacht.x,yacht.y-sink.drop,yacht.z);
     root.rotation.set(sink.trim,-yacht.yaw,(yacht.wakeRoll??0)+sink.list,'YXZ');
-    gangway.visible=!!yacht.gangway;
+    gangway.visible=!!yacht.gangway;dressing();
     root.userData.target=yacht.id;
   };
 }
