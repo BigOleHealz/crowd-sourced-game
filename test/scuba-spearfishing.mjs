@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {fishPose,fishSchools,fishSpecies,startleSeconds,trophyScale} from '../public/reef-fish.js';
-import {reefFishKey,spearOrigin,spearCast,spearRange,clearReturnedFish} from '../public/spearfishing.js';
+import {bountySpecies,bountyTicks,catchCash,streakMultiplier,reefFishKey,spearOrigin,spearCast,spearRange,clearReturnedFish} from '../public/spearfishing.js';
 
 const sea=-.14,deep=()=>-8,tick=34,school=fishSchools[2],spec=fishSpecies[school.species];
 const pose=fishPose(school,3,tick/30),key=reefFishKey(2,3);
@@ -11,7 +11,8 @@ const world={},a=diver(),b=diver(),aim={seq:1,aimYaw:0,aimPitch:0};
 assert(spearCast(world,a,{...aim,score:10000,species:'invented'},tick,sea,deep));
 assert.equal(a.spearfishing.count,1);
 assert.equal(a.spearfishing.last.catch?.species,school.species);
-assert.equal(a.spearfishing.score,Math.round(spec.length*pose.scale*100));
+assert.equal(a.spearfishing.score,Math.round(spec.length*pose.scale*100)*(bountySpecies(tick)===school.species?2:1));
+assert.equal(a.spearfishing.last.catch.cash,catchCash(a.spearfishing.score));
 assert.equal(a.spearfishing.log[0],a.spearfishing.last.catch);
 assert.equal(world.spearedFish[key],tick+45*30);
 assert(!spearCast(world,a,aim,tick+31,sea,deep),'replay rejected after cooldown');
@@ -91,6 +92,7 @@ console.log('PASS shark, dolphin and manatee spear damage, death, hit replicatio
   const caught=hunter.spearfishing.last.catch;
   assert.equal(caught?.species,'great-barracuda');
   const cm=Math.round(spec.length*p.scale*100),trophy=p.scale>=trophyScale;
+  assert.equal(bountySpecies(t),'coral-fish','The barracuda check runs outside its bounty window');
   assert.equal(caught.points,Math.round(cm*spec.value*(trophy?1.5:1)));
   assert(spec.value>fishSpecies['coral-fish'].value,'barracuda is worth more per centimetre');
   assert.equal(!!caught.trophy,trophy);
@@ -120,3 +122,22 @@ console.log('PASS shark, dolphin and manatee spear damage, death, hit replicatio
   assert.equal(w.fishStartle,undefined,'expired startles are dropped from the snapshot');
 }
 console.log('PASS species value, trophies, personal bests and school startles shared by the hit test and view.');
+
+{
+  // The bounty rotates through every species, catches build a streak, and a clean miss breaks it.
+  const seen=new Set(Object.keys(fishSpecies).map((_,i)=>bountySpecies(i*bountyTicks+5)));
+  assert.equal(seen.size,Object.keys(fishSpecies).length);
+  assert.deepEqual([1,2,3,5,9].map(streakMultiplier),[1,1.25,1.5,2,2]);
+  const hunter=diver(),w={},t0=bountyTicks*2+40;
+  hunter.spearfishing={score:0,count:0,log:[],streak:2,last:{tick:-1e9}};
+  const s=fishSchools[2],p=fishPose(s,3,t0/30);
+  Object.assign(hunter.state,{x:p.x,y:sea-p.depth-.45,z:p.z+1.15,swimDepth:p.depth-.27});
+  assert(spearCast(w,hunter,{...aim,seq:5},t0,sea,deep));
+  const fish=hunter.spearfishing.last.catch;
+  assert.equal(fish.streak,3);assert.equal(fish.multiplier,1.5);
+  assert.equal(hunter.spearfishing.cash,fish.cash);
+  assert(spearCast(w,hunter,{...aim,seq:6,aimYaw:Math.PI},t0+40,sea,deep));
+  assert.equal(hunter.spearfishing.last.streakLost,3,'The miss reports the broken streak');
+  assert.equal(hunter.spearfishing.streak,0);
+  console.log('PASS rotating bounty, catch streak multiplier, cash value and streak reset on a miss.');
+}

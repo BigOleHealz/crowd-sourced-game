@@ -413,7 +413,10 @@ function acceptInput(player, data, binary) {
   }
   if(input?.type==='spearfish'){
     if(CITY && !mode && !marina && player.clubSince==null && !player.trip)
-      spearCast(world,player,input,ticks,MAP.waterY,groundHeight);
+      if(spearCast(world,player,input,ticks,MAP.waterY,groundHeight)){
+        const fish=player.spearfishing.last.catch;
+        if(fish)world.trading?.award(player,fish.cash,ticks,fishSpecies[fish.species].name+' sold · +$'+fish.cash);
+      }
     return;
   }
   if(input?.type==='fishing'){
