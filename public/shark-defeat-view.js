@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import {strikeWaterFilm} from './shark-strike-water.js';
 import {bloodCloudBatch} from './aquatic-impact-view.js';
 import {sharkDefeatPose} from './shark-defeat.js';
+import {waterGore} from './water-gore.js';
 
 // Each group marks where the struggle was at that moment. Its pigment diffuses
 // with the current after the shark and swimmer have moved on.
-const times=[0,.17,.39,.74,1.06,1.24,1.48,1.70,1.94,2.20,2.44],clouds=4,bubbles=6,maxEvents=5,life=8;
+const times=[0,.17,.39,.74,1.06,1.24,1.48,1.70,1.94,2.20,2.44],clouds=6,bubbles=8,maxEvents=5,life=10;
 const foamColor=new THREE.Color(0xd9eae3),bloodColor=new THREE.Color(0x8d1722);
 const maxArrivals=4,maxPulses=times.length+2*maxArrivals;
 function sprayBatch(scene){
@@ -22,13 +23,14 @@ function eventPulses(event,waterline,emissions=times,seed=0){
     const p=sharkDefeatPose(event,start),y=Math.min(waterline-.10,p.y+.75);
     return {start,x:p.x,y,z:p.z,crest:seed===0 ? i===0 || i===3 || i===5 : i===0,
       plumes:Array.from({length:clouds},()=>({angle:rand()*6.283,spread:.16+.4*rand(),scale:.67+.69*rand(),phase:rand()*31})),
-      foam:Array.from({length:bubbles},(_,j)=>({bloody:j%3===0,angle:rand()*6.283,spread:.16+.36*rand(),rise:.48+.45*rand(),
+      foam:Array.from({length:bubbles},(_,j)=>({bloody:j%2===0,angle:rand()*6.283,spread:.16+.36*rand(),rise:.48+.45*rand(),
         height:(i<3?.61:.24)*(.45+.75*rand()),radius:.016+.031*rand()}))};
   });
 }
 export function createSharkDefeatView(scene,waterline){
   const pose=new THREE.Object3D(),entries=new Map();
   let batch,spray,film,previous,frameAge=0;
+  const gore=waterGore(scene,waterline);
   return (events,tick,local,dt)=>{
     // Fill the small gaps between authoritative snapshots using render time.
     if(tick!==previous){if(tick<previous)entries.clear();frameAge=0;previous=tick;}
@@ -62,6 +64,14 @@ export function createSharkDefeatView(scene,waterline){
       }
       for(const pulse of e.pulses){
         const t=age-pulse.start;if(t<0)continue;
+        if(!pulse.torn && t<.5){
+          // Each wrench of the bite tears more loose: flesh and red spray at the
+          // surface, and a fresh plume where the body is being dragged under.
+          pulse.torn=true;
+          if(pulse.y>waterline-.9)gore.bite(pulse.x,pulse.z,{strength:pulse.crest?1.15:.6,yaw:e.yaw,
+            flesh:pulse.crest?5:2,spray:pulse.crest?22:8,cloudSize:1.5*e.size});
+          else gore.cloud(pulse.x,pulse.y,pulse.z,1.8*e.size,9+3*Math.random());
+        }
         if(pulse.crest && t<6.4 && distance<44){
           const fade=THREE.MathUtils.smoothstep(t,0,.11)*(1-THREE.MathUtils.smoothstep(t,2.1,6.4))*(1-THREE.MathUtils.smoothstep(distance,35,44));
           film.mark(m++,pulse.x,pulse.z,pulse.plumes[0].phase,t,fade,e.size,e.yaw-.23*pulse.start);
@@ -72,7 +82,7 @@ export function createSharkDefeatView(scene,waterline){
           pose.position.set(pulse.x+Math.cos(p.angle)*drift+t*.085,Math.min(waterline-.16,pulse.y-.08+.045*t),
             pulse.z+Math.sin(p.angle)*drift+t*.038);
           pose.scale.set(diam,diam*(.59+.17*disperse),1);pose.updateMatrix();batch.mist.setMatrixAt(n,pose.matrix);
-          const opacity=.81*appear*(1-THREE.MathUtils.smoothstep(age,3,life))*(1-THREE.MathUtils.smoothstep(distance,49,60));
+          const opacity=.92*appear*(1-THREE.MathUtils.smoothstep(age,3,life))*(1-THREE.MathUtils.smoothstep(distance,49,60));
           batch.density.setXY(n++,opacity,p.phase+.06*t);
         }
         for(const p of pulse.foam){
@@ -88,6 +98,7 @@ export function createSharkDefeatView(scene,waterline){
         }
       }
     }
+    gore.update(dt??0,local);
     if(batch){
       film.finish(m);
       batch.mist.visible=n>0;batch.mist.count=n;

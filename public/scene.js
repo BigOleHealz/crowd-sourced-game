@@ -118,6 +118,7 @@ import { aircraftWreck } from './aircraft-wreck.js';
 import { flightRounds } from './round-view.js';
 import { missileCloud } from './missile-cloud.js';
 import { explosionFx } from './explosion-fx.js';
+import { vehicleBlastFx } from './vehicle-blast-fx.js';
 import { surfacePicker } from './surface-hits.js';
 import { buildStacks, buildOutpost, meadow } from './outpost.js';
 import { CITY, MAP, BREAKABLES, HELIPAD, waterBlend, waterSurfaceAt, stanceDrop, stanceMuzzleHeight, terrainHeight, sceneryHeight, groundHeight, buildingTopAt } from './world.js';
@@ -814,6 +815,8 @@ function fieldEffects(scene,gore,camera,detail=()=>'medium') {
   const roadSplash=roadSplashView(scene,plume.puff,particle,rng);
   const fireView=districtFireEffects(scene,plume.puff,rng);
   const explosion=explosionFx({puff:plume.puff,particle,random:rng,fx:fireView.fx,detail});
+  const vehicleBlast=vehicleBlastFx(scene,{boom:explosion,puff:plume.puff,fx:fireView.fx,random:rng,detail,
+    groundAt:(x,z,y)=>groundHeight(x,z,y)});
   const wreck=aircraftWreck(scene,plume.puff,particle,rng);
   let nextHullPuff=0;
   function yachtExhaust(yacht,dt) {
@@ -868,7 +871,7 @@ const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lam
     if(s.weapon==='roadSplash'){roadSplash.enter(s);return;}
     if(s.weapon==='vehicleWreck'){
       const water=s.surface==='water',at=new THREE.Vector3().copy(s.to);
-      explosion.blast(at,{scale:1.3,surface:'metal',water,ground:water?MAP.waterY:groundHeight(at.x,at.z,at.y+.5,world?.doors),camera});
+      vehicleBlast.wreck(s,{camera,water,ground:water?MAP.waterY:groundHeight(at.x,at.z,at.y+.5,world?.doors)});
       vehicleWreckBurst(s,plume.puff,particle,rng);return;
     }
     if(s.weapon==='vehicleCrush'){vehicleCrushDust(s,plume.puff,rng);return;}
@@ -933,7 +936,7 @@ const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lam
     particles.length=write;cloud.count=write;
     if(write) {cloud.instanceMatrix.needsUpdate=true;cloud.instanceColor.needsUpdate=true;}
   }
-  return {shot,burst,wreck,glassBurst,swordCut,update,fireView,explosion,yachtExhaust,trail:plume.trail};
+  return {shot,burst,wreck,glassBurst,swordCut,update,fireView,explosion,vehicleBlast,yachtExhaust,trail:plume.trail};
 }
 
 const coats=[0xc96937,0x427382,0xb9544a,0x80739c,0xb38649,0x5c825e];
@@ -1297,6 +1300,29 @@ export function createScene(canvas) {
   const updateDolphins=CITY ? dolphinView(scene,MAP.waterY) : null;
   const updateSharkDefeats=CITY ? createSharkDefeatView(scene,MAP.waterY) : null;
   let framedBite=null,biteSide=1;
+  // While a shark has you the view floods red with a slowing pulse, and the
+  // water around the lens turns to blood.
+  const waterTint=new THREE.Color(0x21606a),bloodTint=new THREE.Color(0x4a0408);
+  let bloodVeil=null;
+  function bloodLens(age){
+    const strength=age<0 ? 0 : THREE.MathUtils.smoothstep(age,0,.5)*(.72+(reducedMotion?.matches?0:.18)*Math.sin(age*(7-1.6*Math.min(age,3))));
+    underwaterFog.color.copy(waterTint).lerp(bloodTint,age<0 ? 0 : .75*THREE.MathUtils.smoothstep(age,.2,1.6));
+    if(!bloodVeil && strength<=0)return;
+    if(!bloodVeil){
+      bloodVeil=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+        uniforms:{strength:{value:0}},transparent:true,depthTest:false,depthWrite:false,
+        vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+        fragmentShader:`uniform float strength;varying vec2 vUv;
+          void main(){vec2 c=vUv*2.-1.;float edge=smoothstep(.25,1.35,length(c*vec2(.9,1.1)));
+            float a=strength*(.22+.7*edge);
+            gl_FragColor=vec4(mix(vec3(.30,.0,.01),vec3(.08,0.,0.),edge),a);
+            #include <colorspace_fragment>
+          }`}));
+      bloodVeil.name='Shark bite blood veil';bloodVeil.frustumCulled=false;bloodVeil.renderOrder=999;
+      camera.add(bloodVeil);
+    }
+    bloodVeil.visible=strength>0;bloodVeil.material.uniforms.strength.value=strength;
+  }
   const updateDogSpray=CITY?sharkDogSpray(scene,MAP.waterY):null;
   const swimmerImpacts=aquaticImpactView(scene,MAP.waterY,[]);
   const updateSharks=CITY ? sharkView(scene,MAP.waterY) : null;
@@ -1612,6 +1638,7 @@ export function createScene(canvas) {
     drawCapsules(world.throwables,world.simTick,dt,local.id,view.sighted);
     effects.fireView.update(world.doors,local,dt);
     effects.update(dt);
+    effects.vehicleBlast.update(dt,world);
     contacts.begin(world,local);
     const live=new Set();
     distant?.begin();
@@ -1953,6 +1980,7 @@ export function createScene(canvas) {
       camera.lookAt(shot.lookX,shot.lookY,shot.lookZ);
       if(localBody)localBody.visible=true;
     }
+    bloodLens(localDefeat ? Math.max(0,(attackTick-localDefeat.tick)/30) : -1);
     if(world.casino?.player===local.id && !local.dead){
       camera.position.set(casinoSeat.x+1.13,casinoSeat.y+2.04,casinoSeat.z+.99);
       camera.lookAt(casinoSeat.x,casinoSeat.y+1.08,casinoSeat.z-1.62);

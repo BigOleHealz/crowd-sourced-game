@@ -1,9 +1,19 @@
 import * as THREE from 'three';
-import {mareUpper,mareParts,mareFurniture,mareGuards} from './palazzo-mare.js';
+import {mareUpper,mareParts,mareFurniture,mareGuards,mareRoof} from './palazzo-mare.js';
 
 const stone=0xd6c3a0,ivory=0xf1e5ca,walnut=0x80543d,teak=0xad805c,bronze=0x675240;
 const brass=0xbd955d,green=0x466e66,blue=0x50657b,linen=0xdfcfb3;
-export function furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,pane,glowCyl=cyl,sill=(p,draw)=>draw()}){
+// The reimagined villa: warm stucco walls, arched windows with louvred
+// shutters, iron Juliet balconies and a terracotta hip roof.
+const stucco=0xf2c9a1,shutter=0x5f8571,shutterSlat=0x4b6d5d,iron=0x2c2b28,keystone=0xece0c4;
+function archHead(){
+  const s=new THREE.Shape();
+  s.moveTo(.5,0);s.lineTo(.5,.62);s.lineTo(-.5,.62);s.lineTo(-.5,0);s.absarc(0,0,.5,Math.PI,0,true);
+  const g=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false,curveSegments:8});
+  g.translate(0,0,-.5);return g;
+}
+export function furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,pane,glowCyl=cyl,add,sill=(p,draw)=>draw()}){
+  const arch=add && archHead();
   for(const p of mareParts){
     const {x,z,w,d,bottom,h,kind}=p;
     const mid=(h+bottom)/2,height=h-bottom,across=w>d;
@@ -11,6 +21,7 @@ export function furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,pane,
       pane(x,mid,z,Math.max(w,d),height,across);
       box(bronze,x,mid,z,across?.045:.091,height,across?.091:.045);
       box(brass,x,bottom+.04,z,w+.025,.08,d+.025);
+      if(p.window && arch)villaWindow(p);
     }else if(kind==='slab'){
       masonry(ivory,x,mid,z,w,height,d);
       box(0xcbbaa0,x,h-.033,z,w+.016,.045,d+.016);
@@ -23,9 +34,31 @@ export function furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,pane,
     }else if(kind==='sill'){
       sill(p,()=>{masonry(ivory,x,mid,z,w,height,d);box(teak,x,h-.026,z,w+.06,.056,d+.06);});
     }else{
-      masonry(stone,x,mid,z,w,height,d);
+      masonry(stucco,x,mid,z,w,height,d);
     }
   }
+  // Each window opening gets an arched stucco head with a keystone. Upper
+  // windows add open louvred shutters and a wrought-iron Juliet rail.
+  function villaWindow(p){
+    const {alongX,side}=p,span=alongX?p.w:p.d,top=p.h,height=p.h-p.bottom;
+    const rise=Math.min(span,1.3),out=side*.15;
+    const at=(u,n,y,c,sx,sy,sz)=>box(c,p.x+(alongX?u:n),y,p.z+(alongX?n:u),alongX?sx:sz,sy,alongX?sz:sx);
+    add(arch,stucco,p.x,top-.62*rise,p.z,span,rise,.27,0,alongX?0:Math.PI/2,0);
+    at(0,out*.4,top-.5*rise+.02,keystone,.24,.36,.33);
+    if(p.bottom<1)return;
+    const leaf=Math.min(span/2,.82);
+    for(const s of [-1,1]){
+      const u=s*(span/2+leaf/2+.03);
+      at(u,out,p.bottom+height/2,shutter,leaf,height-.12,.05);
+      for(let k=0;k<9;k++)at(u,out+side*.03,p.bottom+.25+k*(height-.5)/8,shutterSlat,leaf-.1,.035,.03);
+      at(u+s*(leaf/2-.03),out+side*.03,p.bottom+height/2,shutterSlat,.05,height-.12,.03);
+    }
+    const rail=out+side*.2,y=p.bottom+.95;
+    at(0,rail,y,iron,span+.12,.045,.045);at(0,rail,p.bottom+.1,iron,span+.12,.04,.08);
+    for(let u=-span/2;u<=span/2+.01;u+=span/8)at(u,rail,p.bottom+.52,iron,.022,.86,.022);
+    for(const s of [-1,1])at(s*(span/2+.04),out+side*.1,p.bottom+.08,iron,.03,.03,.2);
+  }
+  if(add)hipRoof(scene,box,masonry,beam);
   finishUpperFloors(scene);
   collection.picture('mare',35.4,2.03,-444.985,2.95,1.93,1,collection.compass);
   collection.brassMobile('mare',33.4,3.86,-443.12,3.3);
@@ -110,6 +143,43 @@ export function furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,pane,
   for(const z of [-442.59,-439.41])box(0xb29873,42.06,.055,z,5.16,.012,.065);
 }
 
+
+// A clay barrel-tile hip roof over the penthouse, with fascia and ridge caps.
+function hipRoof(scene,box,masonry,beam){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+  const c=canvas.getContext('2d');
+  for(let i=0;i<128;i++){
+    const t=Math.sin((i%32)/32*Math.PI);
+    c.fillStyle=`rgb(${Math.round(128+60*t)},${Math.round(62+34*t)},${Math.round(42+24*t)})`;c.fillRect(i,0,1,128);
+  }
+  for(let row=0;row<4;row++){
+    c.fillStyle='rgba(60,28,18,.45)';c.fillRect(0,row*32+28,128,4);
+    for(let col=0;col<4;col++){c.fillStyle=`rgba(255,220,180,${.05+.05*((row*3+col)%3)})`;c.fillRect(col*32+4,row*32+2,24,24);}
+  }
+  const map=new THREE.CanvasTexture(canvas);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+  const {x,z,w,d,bottom,pitch}=mareRoof,y=.80+bottom+.05;
+  const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,half=d/2,rise=half*Math.tan(pitch),ridge=y+rise;
+  const a0=x0+half,a1=x1-half,slope=Math.hypot(half,rise);
+  const pos=[],uv=[];
+  const tri=(...v)=>{for(const [px,py,pz,u,vv] of v){pos.push(px,py,pz);uv.push(u/1.15,vv/1.15);}};
+  // North and south slopes, then the hipped ends.
+  tri([x0,y,z0,x0,0],[a0,ridge,z,a0,slope],[x1,y,z0,x1,0]);tri([a0,ridge,z,a0,slope],[a1,ridge,z,a1,slope],[x1,y,z0,x1,0]);
+  tri([x0,y,z1,x0,0],[x1,y,z1,x1,0],[a0,ridge,z,a0,slope]);tri([a0,ridge,z,a0,slope],[x1,y,z1,x1,0],[a1,ridge,z,a1,slope]);
+  tri([x0,y,z1,z1,0],[a0,ridge,z,z,slope],[x0,y,z0,z0,0]);
+  tri([x1,y,z0,z0,0],[a1,ridge,z,z,slope],[x1,y,z1,z1,0]);
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();
+  const roof=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map,color:0xf0d0c0}));
+  roof.castShadow=roof.receiveShadow=true;roof.name='Palazzo Mare tile roof';scene.add(roof);
+  const ry=bottom+.05;
+  masonry(0xece0c4,x,ry-.08,z,w,.16,d);
+  for(const [px,pz,pw,pd] of [[x,z0,w+.04,.06],[x,z1,w+.04,.06],[x0,z,.06,d+.04],[x1,z,.06,d+.04]])box(0x7b4a33,px,ry+.02,pz,pw,.14,pd);
+  const cap=0x9a5238;
+  beam(cap,[a0,rise+ry+.04,z],[a1,rise+ry+.04,z],.2,.2);
+  for(const [ex,ax] of [[x0,a0],[x1,a1]])for(const ez of [z0,z1])beam(cap,[ex,ry+.06,ez],[ax,rise+ry+.04,z],.16,.16);
+}
 
 // Match the oak boards across all four pieces of a cut floor. The terrace
 // outside the glazing retains its limestone finish.
