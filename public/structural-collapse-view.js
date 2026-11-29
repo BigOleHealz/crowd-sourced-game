@@ -108,6 +108,8 @@ export function structuralCollapseView(scene,buildings){
       scene.remove(v.mesh,v.dust);v.mesh.dispose();if(v.mesh.geometry!==cube)v.mesh.geometry.dispose();v.dust.geometry.dispose();live.delete(key);
     }
     for(const e of events){
+      // Whole-tower falls are drawn by the debris simulation (tower-collapse-view).
+      if(e.tower!=null)continue;
       let v=live.get(e.key);
       if(!v){v=create(e);live.set(e.key,v);}
       const before=v.clock;
