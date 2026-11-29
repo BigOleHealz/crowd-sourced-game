@@ -19,7 +19,7 @@ const projection=`
   }`;
 // A folded, uneven strip with a narrow pale edge. Shared across the burst;
 // different widths, rolled orientations and muted colours break up repetition.
-function fragmentGeometry(){
+export function fragmentGeometry(){
   const geometry=new THREE.IcosahedronGeometry(1,2);
   const points=geometry.attributes.position,colors=[];
   const rose=new THREE.Color(0xc07772),dark=new THREE.Color(0x914449);

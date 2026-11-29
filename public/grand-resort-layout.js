@@ -51,11 +51,13 @@ function layout(l){
       l.parts.push(part);
     };
     if(solidCore || h<1.15){band('stoneBand',0,length,base,h,.28,C.stone);return;}
-    const sill=clear?.09:suite?.87:.63,head=clear?.20:suite?.60:.76;
+    // The three penthouse floors are glazed floor to ceiling behind slim mullions.
+    const crown=n>=21;
+    const sill=clear?.09:crown?.2:suite?.87:.63,head=clear?.20:crown?.42:suite?.60:.76;
     band('stoneBand',0,length,base,sill,.35,C.stone);
     band('stoneBand',0,length,base+h-head,head,.39,C.stone);
     const count=Math.max(1,Math.ceil(length/(suite?4.65:3.8))),bay=length/count;
-    const post=Math.min(bay*.3,clear?.085:suite?.73:.48);
+    const post=Math.min(bay*.3,clear?.085:crown?.26:suite?.73:.48);
     for(let i=0;i<count;i++){
       const u=(i+.5)*bay-length/2,y=base+sill,height=h-sill-head;
       band('jamb',u-bay/2+post/4,post/2,y,height,clear?.15:.38,clear?C.bronze:C.stone);
