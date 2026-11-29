@@ -1,5 +1,6 @@
 import {estateCollection} from './estate-collection.js';
 import {dressPalmaArchitecture} from './palma-architecture.js';
+import {casinoFloor} from './casino-floor-view.js';
 import {paneBatch} from './pane-damage-view.js';
 import {frontageGlassMaterial} from './frontage-glass-material.js';
 import * as THREE from 'three';
@@ -289,6 +290,16 @@ export function resortExterior(scene,Batch,panorama){
       batch.add(disc,color,x,base+h-.065,z,w,.14,d);
       for(const sign of [-1,1])box(batch,C.green,x+sign*w*.31,base+.34,z+d*.75,.42,.37,.42);return;
     }
+    if(kind==='bar'){
+      // Walnut body, marble top with an overhang, brass kick and a lit lip under the counter.
+      box(batch,0x3d271e,x,base+(h-.06)/2,z,w*.97,h-.06,d*.88);
+      box(batch,0xe9dfcc,x,base+h-.03,z,w+.08,.06,d+.12);
+      box(batch,C.bronze,x,base+.08,z,w*.985,.07,d*.9);
+      box(glow,0xffcf8a,x,base+h-.085,z,w*.95,.02,d*.9);
+      const long=w>=d,count=Math.floor((long?w:d)/.45);
+      for(let j=1;j<count;j++){const off=(j/count-.5)*(long?w:d);box(batch,C.bronze,x+(long?off:0),base+h*.48,z+(long?0:off),long?.03:d*.9,h*.62,long?d*.9:.03);}
+      return;
+    }
     box(batch,color,x,mid,z,w,h,d);
     if(kind==='bed'){
       box(batch,C.oak,x,base+.63,z-d*.48,w+.19,1.2,.13);box(batch,C.green,x,base+h+.015,z+d*.19,w,.036,.72);
@@ -395,11 +406,12 @@ export function resortExterior(scene,Batch,panorama){
   const accents=[0xffc484,0xffe8be].map(tint=>{
     const lamp=new THREE.PointLight(tint,38,13,2);group.add(lamp);return lamp;
   });
-  const interiorMeshes=[];
+  const interiorMeshes=[],casino=casinoFloor({group,Batch,stoneMat,metalMat,litMat,glow,metal});
   let chaiseFallback,importedSeat,requestedSeat=false;
   for(const level of resortLevels){
     const furniture=new Batch();
     for(const p of level.parts){
+      if(casino.handles(p))continue;
       if(level.n===21 && p.kind==='chaise'){
         const batch=new Batch();
         renderPart(p,batch);
@@ -454,7 +466,7 @@ export function resortExterior(scene,Batch,panorama){
       updateGlass(doors?.brokenPanes);lastGlassEvent=seq;hadBrokenPanes=damaged;
     }
     waterTime.value=(waterTime.value+dt)%8192;
-    tickFountain(dt,local);fallMat.uniforms.time.value=(fallMat.uniforms.time.value+dt)%1200;
+    tickFountain(dt,local);casino.update(dt,local);fallMat.uniforms.time.value=(fallMat.uniforms.time.value+dt)%1200;
     const distance=Math.hypot(local.x+69,local.z-58);
     const topFloor=local.y>86 && local.y<101;
     const nearHall=local.x<-61 && local.x>-91 && local.z>31 && local.z<55 && local.y<10;
