@@ -118,6 +118,7 @@ import { aircraftWreck } from './aircraft-wreck.js';
 import { flightRounds } from './round-view.js';
 import { missileCloud } from './missile-cloud.js';
 import { explosionFx } from './explosion-fx.js';
+import { vehicleBlastFx } from './vehicle-blast-fx.js';
 import { surfacePicker } from './surface-hits.js';
 import { buildStacks, buildOutpost, meadow } from './outpost.js';
 import { CITY, MAP, BREAKABLES, HELIPAD, waterBlend, waterSurfaceAt, stanceDrop, stanceMuzzleHeight, terrainHeight, sceneryHeight, groundHeight, buildingTopAt } from './world.js';
@@ -814,6 +815,8 @@ function fieldEffects(scene,gore,camera,detail=()=>'medium') {
   const roadSplash=roadSplashView(scene,plume.puff,particle,rng);
   const fireView=districtFireEffects(scene,plume.puff,rng);
   const explosion=explosionFx({puff:plume.puff,particle,random:rng,fx:fireView.fx,detail});
+  const vehicleBlast=vehicleBlastFx(scene,{boom:explosion,puff:plume.puff,fx:fireView.fx,random:rng,detail,
+    groundAt:(x,z,y)=>groundHeight(x,z,y)});
   const wreck=aircraftWreck(scene,plume.puff,particle,rng);
   let nextHullPuff=0;
   function yachtExhaust(yacht,dt) {
@@ -868,7 +871,7 @@ const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lam
     if(s.weapon==='roadSplash'){roadSplash.enter(s);return;}
     if(s.weapon==='vehicleWreck'){
       const water=s.surface==='water',at=new THREE.Vector3().copy(s.to);
-      explosion.blast(at,{scale:1.3,surface:'metal',water,ground:water?MAP.waterY:groundHeight(at.x,at.z,at.y+.5,world?.doors),camera});
+      vehicleBlast.wreck(s,{camera,water,ground:water?MAP.waterY:groundHeight(at.x,at.z,at.y+.5,world?.doors)});
       vehicleWreckBurst(s,plume.puff,particle,rng);return;
     }
     if(s.weapon==='vehicleCrush'){vehicleCrushDust(s,plume.puff,rng);return;}
@@ -933,7 +936,7 @@ const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lam
     particles.length=write;cloud.count=write;
     if(write) {cloud.instanceMatrix.needsUpdate=true;cloud.instanceColor.needsUpdate=true;}
   }
-  return {shot,burst,wreck,glassBurst,swordCut,update,fireView,explosion,yachtExhaust,trail:plume.trail};
+  return {shot,burst,wreck,glassBurst,swordCut,update,fireView,explosion,vehicleBlast,yachtExhaust,trail:plume.trail};
 }
 
 const coats=[0xc96937,0x427382,0xb9544a,0x80739c,0xb38649,0x5c825e];
@@ -1635,6 +1638,7 @@ export function createScene(canvas) {
     drawCapsules(world.throwables,world.simTick,dt,local.id,view.sighted);
     effects.fireView.update(world.doors,local,dt);
     effects.update(dt);
+    effects.vehicleBlast.update(dt,world);
     contacts.begin(world,local);
     const live=new Set();
     distant?.begin();
