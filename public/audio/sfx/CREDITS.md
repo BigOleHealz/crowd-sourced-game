@@ -76,3 +76,30 @@ Every recording in this folder comes from [Freesound](https://freesound.org) and
 | [027](https://freesound.org/people/gevaroy/sounds/173618/) | gevaroy |
 | [030-01](https://freesound.org/people/gevaroy/sounds/173623/) | gevaroy |
 | [020](https://freesound.org/people/gevaroy/sounds/173592/) | gevaroy |
+
+## Vehicles and ambience (`vehicles/`, `ambience/`)
+
+| Recording | Recordist |
+| --- | --- |
+| [SFX Car Engine Outside Idle](https://freesound.org/people/GiocoSound/sounds/401552/) | GiocoSound |
+| [SFX Car Engine Outside RPMHigh](https://freesound.org/people/GiocoSound/sounds/401551/) | GiocoSound |
+| [Muscle Idle](https://freesound.org/people/FreeCarSoundsGaming/sounds/535038/) | FreeCarSoundsGaming |
+| [SFX Car Engine Outside RPMMed](https://freesound.org/people/GiocoSound/sounds/401555/) | GiocoSound |
+| [Car Idle Exterior Loop 02](https://freesound.org/people/Nox_Sound/sounds/522225/) | Nox_Sound |
+| [Truck Idle](https://freesound.org/people/FreeCarSoundsGaming/sounds/535044/) | FreeCarSoundsGaming |
+| [Helicopter Loop](https://freesound.org/people/qubodup/sounds/187678/) | qubodup |
+| [Blue Angels 1](https://freesound.org/people/Stereo Surgeon/sounds/412541/) | Stereo Surgeon |
+| [Jet Plane Wind Noise Loop of a KC-135 Stratotanker 3](https://freesound.org/people/qubodup/sounds/162415/) | qubodup |
+| [210314 0042 outboard](https://freesound.org/people/titi2/sounds/564422/) | titi2 |
+| [Ambiance River Flow Medium Loop](https://freesound.org/people/Nox_Sound/sounds/479322/) | Nox_Sound |
+| [MISC Police Siren Various Stationary 001](https://freesound.org/people/conleec/sounds/159754/) | conleec |
+| [2013 Dodge Charger Car Horn ](https://freesound.org/people/jmpeeples/sounds/331542/) | jmpeeples |
+| [Car Door Open](https://freesound.org/people/Nox_Sound/sounds/522219/) | Nox_Sound |
+| [Car Door Close](https://freesound.org/people/Nox_Sound/sounds/522220/) | Nox_Sound |
+| [Ambiance Traffic Distance100M WetRoad Loop Stereo](https://freesound.org/people/Nox_Sound/sounds/537775/) | Nox_Sound |
+| [Ambiance Wind Forest Moderate Loop](https://freesound.org/people/Nox_Sound/sounds/506911/) | Nox_Sound |
+| [Ambience Night Loop](https://freesound.org/people/Nox_Sound/sounds/482118/) | Nox_Sound |
+| [Ambiance Stream Calm Short Loop DR05 01](https://freesound.org/people/Nox_Sound/sounds/548373/) | Nox_Sound |
+| [Waves on a sand bar](https://freesound.org/people/plantmonkey/sounds/459813/) | plantmonkey |
+| [Ambiance Fire Loop](https://freesound.org/people/Nox_Sound/sounds/472591/) | Nox_Sound |
+| [Foley Object FlameThrower Loop Stereo](https://freesound.org/people/Nox_Sound/sounds/563138/) | Nox_Sound |
