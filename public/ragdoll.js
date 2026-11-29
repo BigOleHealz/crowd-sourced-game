@@ -57,10 +57,13 @@ export function sampleRanger(actor,dt,world,tick=0) {
   if(!state.initialized){state.last.forEach((p,i)=>p.copy(state.now[i]));state.initialized=true;}
 }
 
-export function releaseJoints(actor,tick,impact) {
-  const sample=frame.get(actor.life);
-  if(!sample)return null;
-  const points=sample.now.map(p=>p.clone()),previous=sample.last.map(p=>p.clone()),edges=[];
+
+// Ragdolls are cosmetic and simulated by each browser, seeded from the
+// server's impact event (life.impact). The server only moves the body's anchor.
+const H=1/60, GRAVITY=19;
+const smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
+export function createRagdoll(live) {
+  const points=live.map(p=>p.clone()),previous=live.map(p=>p.clone()),edges=[];
   // The packed torso keeps its volume. Limbs remain independent articulated chains.
   function link(a,b,min,max,stiffness=1){
     const length=points[a].distanceTo(points[b]);
@@ -89,21 +92,53 @@ export function releaseJoints(actor,tick,impact) {
     link(J.back,elbow,.22,.72);link(J.head,wrist,.19,1.15);link(J.back,wrist,.20,.97);
   }
   link(J.kneeL,J.kneeR,.15,.69);link(J.ankleL,J.ankleR,.13,1.1);
-  const seed=[...String(actor.id)].reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,tick);
-  const eccentricity=Math.sin(seed*1.37)*.55;
-  for(let i=0;i<points.length;i++) {
-    const inherited=points[i].clone().sub(previous[i]).multiplyScalar(30).clampLength(0,11);
-    const lift=Math.max(0,points[i].y-actor.state.y);
-    const kick=.3+1.70*lift;
-    inherited.x+=impact.x*kick + impact.z*eccentricity*lift;
-    inherited.z+=impact.z*kick - impact.x*eccentricity*lift;
-    inherited.y+=.52*lift;
-    previous[i].copy(points[i]).addScaledVector(inherited,-1/60);
-  }
-  frame.delete(actor.life);
-  return {points,previous,edges,quiet:0};
+  return {points,previous,edges,floor:new Float64Array(points.length),onVehicle:new Uint8Array(points.length),
+    fallSpeed:new Float64Array(points.length),quiet:0,asleep:false,carry:0,age:0};
 }
 
+// impact: {kind:'shot'|'melee'|'blast'|'vehicle'|'collapse', x,y,z contact point, dx,dy,dz impulse (m/s)}.
+// Vehicles sweep the legs faster than the head, so the body pivots onto the hood;
+// bullets push hardest at the joints nearest the wound; blasts throw outward and up.
+export function applyImpact(rag,impact,seed=0) {
+  const P=rag.points,O=rag.previous;
+  const ix=impact.dx||0,iy=impact.dy||0,iz=impact.dz||0;
+  if(!(Math.hypot(ix,iy,iz)>0))return;
+  let feet=Infinity;for(const p of P)feet=Math.min(feet,p.y);
+  const hips=difference.addVectors(P[J.hipL],P[J.hipR]).multiplyScalar(.5);
+  const cx=Number.isFinite(impact.x)?impact.x:hips.x,cy=Number.isFinite(impact.y)?impact.y:hips.y,cz=Number.isFinite(impact.z)?impact.z:hips.z;
+  const twist=Math.sin(seed*1.37)*.55,flat=Math.hypot(ix,iz)||1;
+  for(let i=0;i<P.length;i++){
+    const p=P[i],lift=Math.max(0,p.y-feet),low=1-smooth(.3,1.05,lift);
+    let vx,vy,vz;
+    if(impact.kind==='vehicle'){
+      const k=.55+.75*low;
+      vx=ix*k+iz/flat*twist*lift*1.2;vz=iz*k-ix/flat*twist*lift*1.2;vy=iy*(.55+.65*low);
+    }else if(impact.kind==='blast'){
+      let ox=p.x-cx,oz=p.z-cz;const d=Math.hypot(ox,oz)||1;ox/=d;oz/=d;
+      const s=Math.hypot(ix,iz);
+      vx=ix*(.75+.35*low)+ox*s*.25;vz=iz*(.75+.35*low)+oz*s*.25;vy=iy*(.8+.45*low);
+    }else{
+      const d2=(p.x-cx)**2+(p.y-cy)**2+(p.z-cz)**2,w=Math.exp(-d2/.08);
+      const k=(impact.kind==='collapse' ? .55 : .22)+1.7*w;
+      vx=ix*k;vy=iy*k;vz=iz*k;
+      // Legs give way instead of the whole figure sliding like a plank.
+      if(i===J.kneeL || i===J.kneeR){vx+=ix/flat*.35;vz+=iz/flat*.35;vy-=.9;}
+      if(i===J.hipL || i===J.hipR || i===J.pelvisBack)vy-=.6;
+    }
+    O[i].x-=vx*H;O[i].y-=vy*H;O[i].z-=vz*H;
+  }
+  rag.asleep=false;rag.quiet=0;
+}
+
+const forward=new Vector3(),middle=new Vector3();
+// Knees fold only backward and elbows only forward, relative to the pelvis and chest.
+function hinge(P,a,joint,b,front,sign,stiffness){
+  middle.addVectors(P[a],P[b]).multiplyScalar(.5);
+  const off=((P[joint].x-middle.x)*front.x+(P[joint].y-middle.y)*front.y+(P[joint].z-middle.z)*front.z)*sign;
+  if(off>=-.01)return;
+  const push=(-.01-off)*stiffness*sign;
+  P[joint].addScaledVector(front,push*.67);P[a].addScaledVector(front,-push*.17);P[b].addScaledVector(front,-push*.16);
+}
 function constrain(rag) {
   for(const {a,b,min,max,stiffness} of rag.edges){
     const p=rag.points[a],q=rag.points[b];
@@ -112,36 +147,62 @@ function constrain(rag) {
     const correction=(length-Math.min(max,Math.max(min,length)))*stiffness/(length*(inverseMass[a]+inverseMass[b]));
     p.addScaledVector(difference,correction*inverseMass[a]);q.addScaledVector(difference,-correction*inverseMass[b]);
   }
+  const P=rag.points;
+  forward.addVectors(P[J.hipL],P[J.hipR]).multiplyScalar(.5).sub(P[J.pelvisBack]);
+  if(forward.lengthSq()>1e-6){forward.normalize();for(let i=0;i<2;i++)hinge(P,J.hipL+i,J.kneeL+i,J.ankleL+i,forward,1,.6);}
+  forward.addVectors(P[J.shoulderL],P[J.shoulderR]).multiplyScalar(.5).sub(P[J.back]);
+  if(forward.lengthSq()>1e-6){forward.normalize();for(let i=0;i<2;i++)hinge(P,J.shoulderL+i,J.elbowL+i,J.wristL+i,forward,-1,.3);}
 }
-export function advanceJoints(rag,hp,world) {
+function substep(rag,hp,world,anchor) {
+  const P=rag.points,O=rag.previous;
+  rag.age+=H;
+  for(let i=0;i<P.length;i++){
+    const p=P[i],old=O[i];difference.subVectors(p,old).multiplyScalar(.996);
+    old.copy(p);p.add(difference);p.y-=GRAVITY*H*H;rag.fallSpeed[i]=(p.y-old.y)/H;
+  }
+  // Terrain, roofs and hulls are sampled once per step; the constraint passes reuse them.
+  for(let i=0;i<P.length;i++){
+    const p=P[i],old=O[i],r=radius[i];
+    const top=solidTopAt(p.x,p.z,hp,r,p.y+r,world?.doors);
+    let floor=Math.max(groundHeight(p.x,p.z),MAP.waterY-.08);
+    if(top<=Math.max(old.y,p.y)+r+.075) floor=Math.max(floor,top);
+    else {p.x=old.x;p.z=old.z;}
+    const contact=world ? vehicleContact(p.x,p.y-r,p.z,world,CITY,r*2) : null;
+    if(contact?.depth){p.x+=contact.dx;p.z+=contact.dz;}
+    rag.onVehicle[i]=contact && contact.floor>floor ? 1 : 0;
+    rag.floor[i]=contact ? Math.max(floor,contact.floor) : floor;
+  }
+  for(let pass=0;pass<6;pass++){
+    constrain(rag);
+    for(let i=0;i<P.length;i++){const f=rag.floor[i]+radius[i];if(P[i].y<f)P[i].y=f;}
+  }
   let movement=0;
-  for(let half=0;half<2;half++) {
-    for(let i=0;i<rag.points.length;i++){
-      const p=rag.points[i],old=rag.previous[i];difference.subVectors(p,old).multiplyScalar(.994);
-      old.copy(p);p.add(difference);p.y-=19/3600;
+  for(let i=0;i<P.length;i++){
+    const p=P[i],old=O[i];
+    if(p.y<=rag.floor[i]+radius[i]+.003){
+      // Coulomb friction lets a fast body tumble and slide before it stops; hoods are slicker.
+      const vx=p.x-old.x,vz=p.z-old.z,v=Math.hypot(vx,vz);
+      const slow=v>1e-7 ? Math.max(0,v*.97-(rag.onVehicle[i]?.28:.62)*GRAVITY*H*H)/v : 0;
+      old.x=p.x-vx*slow;old.z=p.z-vz*slow;
+      const impact=rag.fallSpeed[i];
+      old.y=impact<-4.5 ? p.y+impact*.16*H : p.y;
     }
-    for(let pass=0;pass<7;pass++){
-      constrain(rag);
-      for(let i=0;i<rag.points.length;i++) {
-        const p=rag.points[i],old=rag.previous[i],r=radius[i];
-        const top=solidTopAt(p.x,p.z,hp,r,p.y+r,world?.doors);
-        let floor=Math.max(groundHeight(p.x,p.z),MAP.waterY-.08);
-        if(top<=Math.max(old.y,p.y)+r+.075) floor=Math.max(floor,top);
-        else {p.x=old.x;p.z=old.z;}
-        const contact=vehicleContact(p.x,p.y-r,p.z,world,CITY,r*2);
-        if(contact.depth){p.x+=contact.dx;p.z+=contact.dz;}
-        floor=Math.max(floor,contact.floor);
-        if(p.y<=floor+r+.002){
-          p.y=floor+r;
-          if(pass===6){old.x+=(p.x-old.x)*.68;old.z+=(p.z-old.z)*.68;old.y=p.y;}
-        }
-      }
-    }
-    for(let i=0;i<rag.points.length;i++)movement=Math.max(movement,rag.points[i].distanceToSquared(rag.previous[i]));
+    movement=Math.max(movement,p.distanceToSquared(old));
+  }
+  // Late in the fall, keep the cosmetic body near the server's gameplay anchor.
+  if(anchor && rag.age>1.2){
+    const hx=(P[J.hipL].x+P[J.hipR].x)/2,hz=(P[J.hipL].z+P[J.hipR].z)/2;
+    const dx=anchor.x-hx,dz=anchor.z-hz,d=Math.hypot(dx,dz);
+    if(d>.8){const k=(d-.8)/d*Math.min(1,1.5*H);for(let i=0;i<P.length;i++){P[i].x+=dx*k;P[i].z+=dz*k;O[i].x+=dx*k;O[i].z+=dz*k;}}
   }
   rag.quiet=movement<.000004 ? rag.quiet+1 : 0;
-  return rag.quiet>=7;
+  if((rag.quiet>=24 && rag.age>.7) || rag.age>14)rag.asleep=true;
 }
-export function packedJoints(rag){
-  return rag.points.flatMap(p=>[Math.round(p.x*1000),Math.round(p.y*1000),Math.round(p.z*1000)]);
+// Advance on a fixed 60 Hz clock. `limit` caps catch-up after a hitch.
+export function stepRagdoll(rag,dt,hp,world,anchor,limit=4) {
+  if(rag.asleep)return false;
+  rag.carry=Math.min(rag.carry+dt,limit*H);
+  while(rag.carry>=H && !rag.asleep){rag.carry-=H;substep(rag,hp,world,anchor);}
+  return true;
 }
+export function wakeRagdoll(rag){rag.asleep=false;rag.quiet=0;rag.age=Math.min(rag.age,1.2);}
