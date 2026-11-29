@@ -1297,6 +1297,29 @@ export function createScene(canvas) {
   const updateDolphins=CITY ? dolphinView(scene,MAP.waterY) : null;
   const updateSharkDefeats=CITY ? createSharkDefeatView(scene,MAP.waterY) : null;
   let framedBite=null,biteSide=1;
+  // While a shark has you the view floods red with a slowing pulse, and the
+  // water around the lens turns to blood.
+  const waterTint=new THREE.Color(0x21606a),bloodTint=new THREE.Color(0x4a0408);
+  let bloodVeil=null;
+  function bloodLens(age){
+    const strength=age<0 ? 0 : THREE.MathUtils.smoothstep(age,0,.5)*(.72+(reducedMotion?.matches?0:.18)*Math.sin(age*(7-1.6*Math.min(age,3))));
+    underwaterFog.color.copy(waterTint).lerp(bloodTint,age<0 ? 0 : .75*THREE.MathUtils.smoothstep(age,.2,1.6));
+    if(!bloodVeil && strength<=0)return;
+    if(!bloodVeil){
+      bloodVeil=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+        uniforms:{strength:{value:0}},transparent:true,depthTest:false,depthWrite:false,
+        vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+        fragmentShader:`uniform float strength;varying vec2 vUv;
+          void main(){vec2 c=vUv*2.-1.;float edge=smoothstep(.25,1.35,length(c*vec2(.9,1.1)));
+            float a=strength*(.22+.7*edge);
+            gl_FragColor=vec4(mix(vec3(.30,.0,.01),vec3(.08,0.,0.),edge),a);
+            #include <colorspace_fragment>
+          }`}));
+      bloodVeil.name='Shark bite blood veil';bloodVeil.frustumCulled=false;bloodVeil.renderOrder=999;
+      camera.add(bloodVeil);
+    }
+    bloodVeil.visible=strength>0;bloodVeil.material.uniforms.strength.value=strength;
+  }
   const updateDogSpray=CITY?sharkDogSpray(scene,MAP.waterY):null;
   const swimmerImpacts=aquaticImpactView(scene,MAP.waterY,[]);
   const updateSharks=CITY ? sharkView(scene,MAP.waterY) : null;
@@ -1953,6 +1976,7 @@ export function createScene(canvas) {
       camera.lookAt(shot.lookX,shot.lookY,shot.lookZ);
       if(localBody)localBody.visible=true;
     }
+    bloodLens(localDefeat ? Math.max(0,(attackTick-localDefeat.tick)/30) : -1);
     if(world.casino?.player===local.id && !local.dead){
       camera.position.set(casinoSeat.x+1.13,casinoSeat.y+2.04,casinoSeat.z+.99);
       camera.lookAt(casinoSeat.x,casinoSeat.y+1.08,casinoSeat.z-1.62);
