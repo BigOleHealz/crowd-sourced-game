@@ -605,15 +605,17 @@ sockets.on('connection', async (ws,request) => {
   };
   if(accountStore){
     try{
-      const account=await accountStore.session(request);
-      if(ws.readyState!==WebSocket.OPEN)return;
+      joining++;
+      let account;
+      try{account=await accountStore.session(request);}finally{joining--;}
+      if(ws.readyState!==WebSocket.OPEN){if(!players.size && !joining)sleepWorld();return;}
       if(account){
         player.accountId=account.id;
         player.username=account.username;
         player.statsLedger={kills:0,deaths:0,seconds:0,lastKills:0,lastDeaths:0,lastAt:Date.now(),write:Promise.resolve()};
         accountStore.stats(account.id,0,0,0,1).catch(error=>console.error('Save player session:',error));
       }
-    }catch(error){console.error('Load player account:',error);ws.close(1011,'Account unavailable');return;}
+    }catch(error){console.error('Load player account:',error);ws.close(1011,'Account unavailable');if(!players.size && !joining)sleepWorld();return;}
   }
   const arrival=arrivalRoutes.get(request.url);
   if(CITY && !match && arrival){
@@ -628,6 +630,8 @@ sockets.on('connection', async (ws,request) => {
   }
   if(zombies)survival.join(player,ticks);
   if(world.trading)player.wallet=newWallet();
+  // The last player may have left (and slept the world) during the lookup.
+  if(!worldTimer)wakeWorld();
   players.set(id, player);
   updateRoom();
   ws.on('message', (data, binary) => acceptInput(players.get(id), data, binary));
@@ -1091,8 +1095,12 @@ function tick() {
   if (++ticks % 2 === 0) publish();
 }
 
-let worldTimer,asleepSince=performance.now();
+// joining counts sockets still waiting on their account lookup.
+let worldTimer=null,asleepSince=performance.now(),joining=0;
 function wakeWorld(){
+  // A second interval would run the world at double or triple speed, so
+  // only one may exist (concurrent joins both see an empty room).
+  if(worldTimer)return;
   let previous=performance.now(),accumulated=0;
   if(!match){
     // The bank cooldown survives an empty free-roam room. Advance its clock
@@ -1119,6 +1127,7 @@ function wakeWorld(){
 }
 function sleepWorld(){
   clearInterval(worldTimer);
+  worldTimer=null;
   asleepSince=performance.now();
 }
 
