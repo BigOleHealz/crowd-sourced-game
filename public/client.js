@@ -71,6 +71,7 @@ import { onBeach, beach, courts } from './beach-layout.js';
 import { updateSupplyHud, drawSupplyMap } from './supply-view.js';
 import { interpolateSuspension } from './road-suspension.js';
 import { createScene } from './scene.js';
+import { storedGraphicsChoice, storeGraphicsChoice } from './graphics-quality.js';
 import {eisenhowerCarrier,carrierDeckSections,carrierRampSegments,carrierRamp} from './eisenhower-carrier-layout.js';
 import { gunnerVehicle, gunnerFeet, vehicleById } from './mounts.js';
 import { drivenRoad } from './rover.js';
@@ -1680,6 +1681,16 @@ try {
     try{localStorage.setItem('goy-theft-auto-lighting',lighting.value);}catch{}
     canvas.focus({preventScroll:true});
   };
+  const graphics=byId('graphics-choice');
+  if(graphics){
+    graphics.value=storedGraphicsChoice();
+    graphics.onchange=()=>{
+      storeGraphicsChoice(graphics.value);
+      const {tier,reloadNeeded}=scene.setGraphics(graphics.value);
+      if(reloadNeeded){notice(`Graphics set to ${tier}. Edge smoothing changes after you reload the page.`);setTimeout(()=>notice(),6000);}
+      canvas.focus({preventScroll:true});
+    };
+  }
   window.addEventListener('resize', () => scene.resize());
   scene.resize();
   connect();
