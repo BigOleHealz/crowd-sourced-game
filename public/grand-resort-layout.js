@@ -200,6 +200,7 @@ function layout(l){
       item('sofa',-87.3,44.3,1.0,2.7,.90,C.green);
       item('chaise',-76.6,36.6,1.05,2,.8,C.rose);
       item('console',-75.01,46.9,.63,3.6,1.04,C.oak);
+      item('piano',-78.8,41.5,1.55,2.0,1.0,C.cream); // white concert grand by the east windows
     }
     if(n===22){
       item('bed',-86,43.4,2.35,2.25,.68,C.cream);item('bath',-86.6,34.5,1.5,2.35,.66,C.glass);
