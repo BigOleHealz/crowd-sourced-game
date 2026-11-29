@@ -73,7 +73,8 @@ function makeBoard(scene,court,index){
   let previous='';
   return game=>{
     const score=game?.score??[0,0],phase=game?.phase;
-    const message=phase==='closed'?'NET DOWN':phase==='game'?volleyballTeams[game.winner].name.toUpperCase()+' WINS':'PICKUP DOUBLES';
+    const message=phase==='closed'?'NET DOWN':phase==='game'?volleyballTeams[game.winner].name.toUpperCase()+' WINS':
+      phase==='point' && game.callout?game.callout.split(' ·')[0].toUpperCase()+'!':'PICKUP DOUBLES';
     const key=score.join('-')+message;
     if(key===previous)return;
     previous=key;
