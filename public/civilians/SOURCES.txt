@@ -25,9 +25,10 @@ civilian-16.glb  female-adult-09     (resort guest Adele)
 civilian-17.glb  business-male-03    (resort guest Kenji)
 civilian-18.glb  male-adult-12       (resort guest Victor)
 civilian-19.glb  sports-male-01      (beach volleyball)
-civilian-20.glb  sports-female-01    (beach volleyball)
+civilian-20.glb  sports-female-01    (beach volleyball, Luz at Club Lucero)
 civilian-21.glb  sports-female-02    (basketball, Maya)
 civilian-22.glb  sports-male-03      (basketball, Nico)
 civilian-23.glb  female-adult-15     (beach club bartender)
+civilian-24.glb  female-party-01     (Vera, Club Lucero VIP)
 
 Pinewatch fitted these assets to its pedestrian animation rig for real-time rendering.

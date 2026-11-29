@@ -13,6 +13,8 @@ export const roleScanModels={
   'rival-mateus':13,'rival-simone':14,'rival-lucia':15,'rival-adele':16,'rival-kenji':17,'rival-victor':18,
   'hoops-maya':athleteScanModels.courtFemale,'hoops-nico':athleteScanModels.courtMale,
   'beach-marisol':23,
+  // Club Lucero dancers: Luz in a bikini on the main stage, Vera in cami, shorts and boots in the VIP.
+  'lucero-luz':athleteScanModels.swimFemale,'lucero-vera':24,
 };
 // Beach volleyball athletes follow volleyballLooks' profile order (maia, diego, rafi, ana, mei, jules, iman, santi).
 const volleyFemale=new Set([0,3,4,6]);
@@ -31,7 +33,7 @@ export function scanModelFor(state,city=CITY){
   if(typeof state.id!=='string')return;
   const role=roleScanModels[state.id] ?? volleyballScan(state.id) ?? roleScanModels[state.lookId];
   if(role)return role;
-  // Club Lucero performers keep their stage models.
+  // Other venue staff keep their dressed rigs.
   if(state.venue)return;
   return civilianScanLooks[state.id]?.model ?? civilianScanLooks[state.lookId]?.model;
 }
