@@ -116,21 +116,15 @@ function dressPalazzo({box,masonry,cyl,glowBox,glowCyl}){
     glowBox(lamp,lx,y+.06,lz,.17,.32,.17);
     box(bronze,lx,y-.13,lz,.2,.04,.2);
   };
-  for(const z of [-443.0,-439.0])sconce(39.6,2.25,z,1,0);
-  for(const x of [13.6,17.2,26.4,30.0])sconce(x,2.25,-436.85,0,1);
   for(const x of [30.6,34.6])sconce(x,6.05,-439.35,0,1);
   for(const z of [-446.9,-442.9])sconce(30.2,9.0,z,1,0);
-  // Penthouse parapet with a moulded coping, and two chimneys with tiled caps.
-  const p=mareUpper[1],top=p.h,px0=p.x-p.w/2-.2,px1=p.x+p.w/2+.2,pz0=p.z-p.d/2-.2,pz1=p.z+p.d/2+.2;
-  for(const [x,z,w,d] of [[(px0+px1)/2,pz0,px1-px0,.22],[(px0+px1)/2,pz1,px1-px0,.22],[px0,(pz0+pz1)/2,.22,pz1-pz0],[px1,(pz0+pz1)/2,.22,pz1-pz0]]){
-    masonry(stone,x,top+.24,z,w,.48,d);
-    masonry(ivory,x,top+.51,z,w+(w>d?.12:.1),.07,d+(w>d?.1:.12));
-  }
+  // Two stuccoed chimneys rise through the tile roof with clay caps.
+  const top=mareUpper[1].h;
   for(const x of [15.6,27.6]){
-    masonry(stone,x,top+.95,-449.4,.95,1.9,.95);
-    masonry(ivory,x,top+1.95,-449.4,1.12,.12,1.12);
-    for(const dx of [-.22,.22])box(terracotta,x+dx,top+2.13,-449.4,.32,.22,1.0,0,0,dx>0?-.55:.55);
-    box(0x8f5038,x,top+2.24,-449.4,.12,.08,1.04);
+    masonry(0xf2c9a1,x,top+1.3,-449.4,.95,2.6,.95);
+    masonry(ivory,x,top+2.65,-449.4,1.12,.12,1.12);
+    for(const dx of [-.22,.22])box(terracotta,x+dx,top+2.83,-449.4,.32,.22,1.0,0,0,dx>0?-.55:.55);
+    box(0x8f5038,x,top+2.94,-449.4,.12,.08,1.04);
   }
 }
 
