@@ -68,7 +68,7 @@ function seatRoadLeg(avatar,limb,cabin,weight=1){
   const {leg,knee,ankle,side}=limb,scale=avatar.root.scale;
   const thigh=-knee.position.y,shin=-ankle.position.y;
   // Ankle-to-sole distance at the resting pedal angle for each visible shoe.
-  const soleHeight=avatar.scanned ? .19 : avatar.civilian ? .151 : .138;
+  const soleHeight=avatar.scanned ? .19 : avatar.civilian || avatar.civilianScan ? .151 : .138;
   const down=leg.position.y-(cabin.floorY-cabin.seat[1])/scale.y-soleHeight;
   const forward=(cabin.seat[2]-cabin.ankleZ)/scale.z+side*.027;
   const reach=clamp(Math.hypot(down,forward),Math.abs(thigh-shin)+.0001,thigh+shin-.0001);
