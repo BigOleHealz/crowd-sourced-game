@@ -77,6 +77,55 @@ Every recording in this folder comes from [Freesound](https://freesound.org) and
 | [030-01](https://freesound.org/people/gevaroy/sounds/173623/) | gevaroy |
 | [020](https://freesound.org/people/gevaroy/sounds/173592/) | gevaroy |
 
+## Footsteps (`footsteps/`)
+
+| Recording | Recordist |
+| --- | --- |
+| [ESE - Foot Step - Concrete 8](https://freesound.org/people/EpicSoundEffects/sounds/475864/) | EpicSoundEffects |
+| [ESE - Foot Step - Concrete 2](https://freesound.org/people/EpicSoundEffects/sounds/475859/) | EpicSoundEffects |
+| [ESE - Foot Step - Concrete 17](https://freesound.org/people/EpicSoundEffects/sounds/475860/) | EpicSoundEffects |
+| [ESE - Foot Step - Concrete 16](https://freesound.org/people/EpicSoundEffects/sounds/475855/) | EpicSoundEffects |
+| [ESE - Foot Step - Concrete 7](https://freesound.org/people/EpicSoundEffects/sounds/475866/) | EpicSoundEffects |
+| [ESE - Foot Step - Concrete 11](https://freesound.org/people/EpicSoundEffects/sounds/475852/) | EpicSoundEffects |
+| [ESE - Foot Step - Concrete 1](https://freesound.org/people/EpicSoundEffects/sounds/475854/) | EpicSoundEffects |
+| [ESE - Foot Step - Concrete 14](https://freesound.org/people/EpicSoundEffects/sounds/475857/) | EpicSoundEffects |
+| [ESE - Foot Step - Concrete 15](https://freesound.org/people/EpicSoundEffects/sounds/475856/) | EpicSoundEffects |
+| [ESE - Foot Step - Concrete 12](https://freesound.org/people/EpicSoundEffects/sounds/475851/) | EpicSoundEffects |
+| [Footsteps Sand 1](https://freesound.org/people/Joao_Janz/sounds/571945/) | Joao_Janz |
+| [Footsteps Sand 2](https://freesound.org/people/Joao_Janz/sounds/571950/) | Joao_Janz |
+| [Footsteps Sand 3](https://freesound.org/people/Joao_Janz/sounds/571951/) | Joao_Janz |
+| [Footsteps Sand 4](https://freesound.org/people/Joao_Janz/sounds/571948/) | Joao_Janz |
+| [Footsteps Grass 2](https://freesound.org/people/Joao_Janz/sounds/571936/) | Joao_Janz |
+| [Footsteps Grass 3](https://freesound.org/people/Joao_Janz/sounds/571941/) | Joao_Janz |
+| [Footsteps Grass+Dirt 2](https://freesound.org/people/Joao_Janz/sounds/571932/) | Joao_Janz |
+| [Footsteps Grass+Dirt 3](https://freesound.org/people/Joao_Janz/sounds/571939/) | Joao_Janz |
+| [Boots Gravel Footstep 1 25](https://freesound.org/people/Joao_Janz/sounds/504332/) | Joao_Janz |
+| [Boots Gravel Footstep 1 13](https://freesound.org/people/Joao_Janz/sounds/504374/) | Joao_Janz |
+| [Boots Gravel Footstep 1 20](https://freesound.org/people/Joao_Janz/sounds/504305/) | Joao_Janz |
+| [Boots Gravel Footstep 1 1](https://freesound.org/people/Joao_Janz/sounds/504378/) | Joao_Janz |
+| [Boots Gravel Footstep 1 7](https://freesound.org/people/Joao_Janz/sounds/504327/) | Joao_Janz |
+| [Boots Gravel Footstep 1 24](https://freesound.org/people/Joao_Janz/sounds/504329/) | Joao_Janz |
+| [Boots Gravel Footstep 1 17](https://freesound.org/people/Joao_Janz/sounds/504309/) | Joao_Janz |
+| [Wood Floor Classic Shoe Footstep 1 11](https://freesound.org/people/Joao_Janz/sounds/504019/) | Joao_Janz |
+| [Wood Floor Classic Shoe Footstep 1 1](https://freesound.org/people/Joao_Janz/sounds/503999/) | Joao_Janz |
+| [Wood Floor Classic Shoe Footstep 1 2](https://freesound.org/people/Joao_Janz/sounds/504015/) | Joao_Janz |
+| [Wood Floor Classic Shoe Footstep 1 5](https://freesound.org/people/Joao_Janz/sounds/504012/) | Joao_Janz |
+| [Wood Floor Classic Shoe Footstep 1 14](https://freesound.org/people/Joao_Janz/sounds/504016/) | Joao_Janz |
+| [Wood Floor Classic Shoe Footstep 1 4](https://freesound.org/people/Joao_Janz/sounds/504013/) | Joao_Janz |
+| [Wood Floor Classic Shoe Footstep 1 6](https://freesound.org/people/Joao_Janz/sounds/504011/) | Joao_Janz |
+| [Wood Floor Classic Shoe Footstep 1 12](https://freesound.org/people/Joao_Janz/sounds/504018/) | Joao_Janz |
+| [Ceramic Floor Rubber Shoe Footstep 1 2](https://freesound.org/people/Joao_Janz/sounds/483935/) | Joao_Janz |
+| [Ceramic Floor Rubber Shoe Footstep 1 4](https://freesound.org/people/Joao_Janz/sounds/483933/) | Joao_Janz |
+| [Ceramic Floor Rubber Shoe Footstep 1 3](https://freesound.org/people/Joao_Janz/sounds/483934/) | Joao_Janz |
+| [Ceramic Floor Rubber Shoe Footstep 1 5](https://freesound.org/people/Joao_Janz/sounds/483940/) | Joao_Janz |
+| [Ceramic Floor Rubber Shoe Footstep 1 1](https://freesound.org/people/Joao_Janz/sounds/483936/) | Joao_Janz |
+| [footsteps in the water](https://freesound.org/people/waweee/sounds/370968/) | waweee |
+| [Footstep Metal 1](https://freesound.org/people/GiocoSound/sounds/421134/) | GiocoSound |
+| [Footstep Metal 2](https://freesound.org/people/GiocoSound/sounds/421133/) | GiocoSound |
+| [Footstep Metal 3](https://freesound.org/people/GiocoSound/sounds/421132/) | GiocoSound |
+| [Footstep Metal 4](https://freesound.org/people/GiocoSound/sounds/421137/) | GiocoSound |
+| [Footstep Metal 5](https://freesound.org/people/GiocoSound/sounds/421136/) | GiocoSound |
+
 ## Vehicles and ambience (`vehicles/`, `ambience/`)
 
 | Recording | Recordist |

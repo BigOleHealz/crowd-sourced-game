@@ -1635,6 +1635,7 @@ function frame(time) {
     audio.tankEngine(local,view.yaw,tank);
     audio.yachtEngine(local,view.yaw,yacht);
     audio.jetEngine(local,view.yaw,jetKinds.map(kind=>shownAircraft[kind]),dt);
+    audio.footsteps(local,view.yaw,[local,...remotes,...(npcs??[])],{...world,tank,yacht,boats,traffic:cars,patrolCars,rover,rover2,rover3,supercar,...shownAircraft});
     const latest=samples.at(-1),volleyballTick=(world.simTick??0)-1+clamp((time-(latest?.time??time))*.03,0,2);
     const sceneStart=frameReadout?performance.now():0;
     const frameCost=scene.render(local, remotes, view, dt, { ...world, patrolCars, traffic:cars, tank, ...shownAircraft, rover,rover2,rover3, supercar, boats, yacht, npcs, bullets:roundFrame(time),volleyballAthletes:traffic.volleyball,volleyballTick,meleeRemoteTick:(traffic.sim??0)*.03,frameTick:volleyballTick });
