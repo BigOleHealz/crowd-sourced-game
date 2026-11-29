@@ -5,6 +5,7 @@ import {clone as cloneSkeleton} from 'three/addons/utils/SkeletonUtils.js';
 import {manateeMaterial,marineSurfaceMaterial} from './manatee-model.js';
 import {aquaticImpactView} from './aquatic-impact-view.js';
 import {sharkFeedingSpray} from './shark-feeding-spray.js';
+import {waterGore} from './water-gore.js';
 import {sharkSizes} from './shark-swim.js';
 
 // The pointed rostrum, swept pectorals and longer upper tail lobe remain visible
@@ -87,7 +88,8 @@ function sharkGeometry(part){
 }
 export function sharkView(scene,waterline){
   const impacts=aquaticImpactView(scene,waterline,sharkSizes);
-  const spray=sharkFeedingSpray(scene,waterline,sharkSizes.length);
+  const gore=waterGore(scene,waterline);
+  const spray=sharkFeedingSpray(scene,waterline,sharkSizes.length,gore);
   const models=[],clock={value:0};
   let bodyShape,tailShape,jawShape,material;
   let sharkAsset;
@@ -196,5 +198,6 @@ export function sharkView(scene,waterline){
       }
     }
     spray.finish(tick??0,local);
+    gore.update(dt??0,local);
   };
 }

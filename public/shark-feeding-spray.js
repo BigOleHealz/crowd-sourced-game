@@ -4,11 +4,12 @@ import {strikeWaterFilm} from './shark-strike-water.js';
 const dropletsPerStrike=14,foamLife=.70,drawRange=45;
 const {smoothstep}=THREE.MathUtils;
 
-export function sharkFeedingSpray(scene,waterline,sharkCount){
+export function sharkFeedingSpray(scene,waterline,sharkCount,gore=null){
   // Keep at most one anchored splash at each shark's mouth and tail. Every
   // splash shares the same two draw calls, including concurrent encounters.
   const strikes=Array.from({length:2*sharkCount},()=>({time:-Infinity}));
   const origin=new THREE.Vector3(),drop=new THREE.Object3D();
+  const foam=new THREE.Color(0xe2f5ed),blood=new THREE.Color(0x8a1018);
   let film,spray,previous=-Infinity;
 
   function strike(slot,elapsed,period,offset,tick,part,lift,reach,yaw,size){
@@ -22,6 +23,9 @@ export function sharkFeedingSpray(scene,waterline,sharkCount){
     const strength=1-smoothstep(waterline-origin.y,.38,.86);
     if(strength<=.04)return;
     Object.assign(entry,{time,x:origin.x,z:origin.z,yaw,size,strength});
+    // Mouth strikes tear flesh loose; tail strikes churn the blood already in the water.
+    if(slot%2===0)gore?.bite(origin.x,origin.z,{strength:.7+.5*strength,yaw,flesh:3,spray:14,cloudSize:1.3*size});
+    else gore?.bite(origin.x,origin.z,{strength:.6*strength,yaw,flesh:0,spray:5,cloudSize:1.6*size});
   }
 
   function mark(index,elapsed,period,tick,hull,tail,yaw,size){
@@ -40,7 +44,7 @@ export function sharkFeedingSpray(scene,waterline,sharkCount){
       if(distance>=drawRange)continue;
       if(!spray){
         film=strikeWaterFilm(scene,waterline,strikes.length,true);
-        const mist=new THREE.MeshBasicMaterial({color:0xe2f5ed,transparent:true,opacity:.82,depthWrite:false});
+        const mist=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.82,depthWrite:false});
         spray=new THREE.InstancedMesh(new THREE.SphereGeometry(1,5,3),mist,strikes.length*dropletsPerStrike);
         spray.name='Feeding shark spray';spray.renderOrder=6;spray.frustumCulled=false;
         spray.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(spray);
@@ -58,12 +62,12 @@ export function sharkFeedingSpray(scene,waterline,sharkCount){
         drop.position.set(x+Math.sin(angle)*travel,waterline+height*size,z-Math.cos(angle)*travel);
         drop.rotation.set(.32*Math.cos(j+seed),angle,.31*Math.sin(j+seed));
         drop.scale.set(radius,radius*(1.45+.20*(j%5)),radius);drop.updateMatrix();
-        spray.setMatrixAt(dropCount++,drop.matrix);
+        spray.setColorAt(dropCount,gore && j%5<2 ? blood : foam);spray.setMatrixAt(dropCount++,drop.matrix);
       }
     }
     if(spray){
       film.finish(foamCount);spray.count=dropCount;spray.visible=dropCount>0;
-      if(dropCount)spray.instanceMatrix.needsUpdate=true;
+      if(dropCount){spray.instanceMatrix.needsUpdate=true;spray.instanceColor.needsUpdate=true;}
     }
   }
 
