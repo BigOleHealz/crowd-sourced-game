@@ -7,6 +7,14 @@ export const spearRange=9;
 export const spearReloadTicks=30;
 const restockTicks=45*30, animalDamage=40, startleRadius=3.5;
 
+// One species is the reef's bounty at a time, worth double, rotating every three minutes.
+export const bountyTicks=180*30;
+const bountyOrder=Object.keys(fishSpecies);
+export const bountySpecies=tick=>bountyOrder[Math.floor(Math.max(0,tick)/bountyTicks)%bountyOrder.length];
+// Consecutive catches without a miss raise the score by a quarter each, up to double.
+export const streakMultiplier=streak=>1+.25*Math.min(4,Math.max(0,streak-1));
+// Catch points convert to wallet dollars at one per ten.
+export const catchCash=points=>Math.max(1,Math.round(points/10));
 export const reefFishKey=(schoolIndex,fishIndex)=>schoolIndex+'-'+fishIndex;
 export const spearOrigin=state=>({x:state.x,y:state.y+.45,z:state.z});
 export function canSpearfish(state){
@@ -98,6 +106,7 @@ export function spearCast(world,player,input,tick,waterY,floorAt){
     animalHit.damage(animalHit.states,animalHit.index,animalDamage,'spear',point(reach));
   }
   const stats=player.spearfishing??={score:0,count:0,log:[]};
+  const priorStreak=stats.streak??0;
   stats.last={tick,from,to:point(reach)};
   startleSchools(world,from,stats.last.to,tick);
   if(animalHit){
@@ -107,8 +116,12 @@ export function spearCast(world,player,input,tick,waterY,floorAt){
   }
   if(hit){
     (world.spearedFish??={})[hit.key]=tick+restockTicks;
-    const points=Math.round(hit.lengthCm*fishSpecies[hit.species].value*(hit.trophy?1.5:1));
-    const landed={species:hit.species,lengthCm:hit.lengthCm,points,tick,...(hit.trophy && {trophy:true})};
+    stats.streak=priorStreak+1;
+    const bounty=hit.species===bountySpecies(tick),multiplier=streakMultiplier(stats.streak);
+    const points=Math.round(hit.lengthCm*fishSpecies[hit.species].value*(hit.trophy?1.5:1)*multiplier*(bounty?2:1));
+    const landed={species:hit.species,lengthCm:hit.lengthCm,points,cash:catchCash(points),tick,
+      ...(hit.trophy && {trophy:true}),...(bounty && {bounty:true}),...(multiplier>1 && {streak:stats.streak,multiplier})};
+    stats.cash=(stats.cash??0)+landed.cash;
     const best=stats.best??={};
     if(hit.lengthCm>(best[hit.species]??0)){
       if(best[hit.species])landed.best=true;
@@ -116,6 +129,11 @@ export function spearCast(world,player,input,tick,waterY,floorAt){
     }
     stats.count++;stats.score+=points;
     stats.last.catch=landed;stats.log.unshift(landed);stats.log.length=Math.min(5,stats.log.length);
+  }
+  // A clean miss breaks the streak. Hitting wildlife neither builds nor breaks it.
+  if(!hit && !animalHit){
+    if(priorStreak>=2)stats.last.streakLost=priorStreak;
+    stats.streak=0;
   }
   return true;
 }
