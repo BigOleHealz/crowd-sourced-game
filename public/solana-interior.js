@@ -11,8 +11,8 @@ export function inGuestSuite(x,z){
 export function inLowerHatch(x,z){
   return x>=lowerStair.left && x<=lowerStair.right && z>=lowerStair.fore && z<=lowerStair.aft;
 }
-const ivory=0xece8db,teak=0x99714e,oak=0xb48a64,cream=0xe7dbc4,
-  petrol=0x406867,brass=0xae976d,frame=0x354b50,glass=0x68959b;
+const ivory=0xece8db,teak=0x7a5236,oak=0xa77d58,cream=0xeee4cf,
+  petrol=0x24384a,brass=0xb89a62,frame=0x2a3439,glass=0x2c434c;
 export const cabinPieces=[];
 function piece(x,y,z,w,h,d,tint,finish='solid'){
   const p={x,y,z,w,h,d,tint,finish};
@@ -101,7 +101,7 @@ for(const [floor,ceiling] of [[mainSole,upperSole-.18],[upperSole,cabinTop-.18]]
     panel(-.52,ceiling-.026,z,.14,.05,1.18,brass);
     piece(-.52,ceiling-.058,z,.09,.018,1.09,0xffedc6,'light');
   }
-  panel(0,floor+.012,-5.62,1.80,.018,6.44,0x517577);
+  panel(0,floor+.012,-5.62,1.80,.018,6.44,0xbcae92);
   for(const x of [-.84,.84])panel(x,floor+.024,-5.62,.025,.008,6.33,cream);
 }
 
@@ -148,7 +148,7 @@ for(const z of [-10.55,-10.18])panel(2.372,lowerSole+1.04,z,.035,.22,.034,brass)
 for(const z of [-2.75,-6.25,-9.85]){
   piece(.53,wallHigh-.039,z,.12,.035,.89,0xffe1a2,'light');
 }
-panel(.14,lowerSole+.009,-4.39,3.66,.012,2.02,0x68807f);
+panel(.14,lowerSole+.009,-4.39,3.66,.012,2.02,0xbcae92);
 const solids=cabinPieces.filter(b=>b.finish!=='trim' && b.finish!=='pillow' && b.finish!=='light');
 function footprint(b,x,z,r){
   return Math.abs(x-b.x)<=b.w/2+r && Math.abs(z-b.z)<=b.d/2+r;
