@@ -3,6 +3,7 @@ import {ServerLagTelemetry} from './lag-telemetry.js';
 import {createAccountStore, accountUnavailable} from './player-accounts.js';
 import {sidearmSlot,sidearmCar,hasMountedTool} from './public/car-sidearm.js';
 import {activeCast,fishingAction,stepFishing} from './public/pier-fishing.js';
+import {fishSpecies} from './public/reef-fish.js';
 import {spearCast,clearReturnedFish} from './public/spearfishing.js';
 import {addClubResidents,stepClubResidents,clubAppearance,staffAtWork,canServeDrink} from './club-residents.js';
 import {refuelVehicle,stepVehicleFuel} from './public/vehicle-fuel.js';
@@ -415,7 +416,11 @@ function acceptInput(player, data, binary) {
       spearCast(world,player,input,ticks,MAP.waterY,groundHeight);
     return;
   }
-  if(input?.type==='fishing'){fishingAction(player,input.action,ticks,canFish(player));return;}
+  if(input?.type==='fishing'){
+    fishingAction(player,input.action,ticks,canFish(player),Math.random,(p,f,tick)=>world.trading?.award(p,f.cash,tick,
+      (f.trophy?'Trophy ':'')+fishSpecies[f.species].name+' sold · +$'+f.cash));
+    return;
+  }
   if(input?.type==='dog'){
     if(!world.dogs || !canPlayVolleyball(world,player) || player.state.ride || player.state.dive ||
       player.state.liftTravel || world.casino?.player===player.id || world.volleyballActivity?.member(player.id))return;
