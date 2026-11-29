@@ -856,6 +856,7 @@ function connect() {
       scene.showShots(shots,m.simTick);
       audio.events(world,authoritative,roverView?.yaw ?? camera.yaw,shots,lighting.value);
       audio.melee?.(m.players,m.simTick,authoritative,roverView?.yaw ?? camera.yaw);
+      if(CITY)audio.spears?.(m.players,m.simTick,authoritative,roverView?.yaw ?? camera.yaw);
       const arrival=performance.now(),sim=Number.isFinite(m.simTick)?m.simTick*step*1000:arrival;
       if(!samples.length || sim<samples.at(-1).sim){samples=[];snapshotClock.reset(sim,arrival);}
       else snapshotClock.accept(sim,arrival);
@@ -1003,8 +1004,8 @@ function remoteFrame(time) {
     return newer.map(p => {
       const q = older.find(q => p.id === q.id);
       if (!q || q.dead !== p.dead || Math.hypot(q.x - p.x, q.z - p.z) > 5) return p;
-      const fall=p.fall?.joints && q.fall?.started===p.fall.started ? {...p.fall,
-        joints:p.fall.joints.map((n,i)=>mix(q.fall.joints[i],n,t)),age:mix(q.fall.age,p.fall.age,t)} : p.fall;
+      const fall=p.fall && q.fall?.started===p.fall.started ? {...p.fall,age:mix(q.fall.age,p.fall.age,t),
+        recovery:mix(q.fall.recovery,p.fall.recovery,t)} : p.fall;
       const climb = q.climb && p.climb ? {...p.climb,t:mix(q.climb.t,p.climb.t,t)} : p.climb;
       const dive=q.dive && p.dive ? {...p.dive,time:mix(q.dive.time,p.dive.time,t)} : p.dive;
       const ride=p.ride && p.ride.id===q.ride?.id ? {...p.ride,yaw:angleMix(q.ride.yaw,p.ride.yaw,t)} : p.ride;
@@ -1346,9 +1347,10 @@ function updateEquipment(local) {
     const recent=last && world.simTick-last.tick<100;
     if(recent && last.catch){
       const fish=last.catch;
-      prompt.textContent='Caught '+fishSpecies[fish.species].name+' · '+fish.lengthCm+' cm · +'+fish.points+' pts';
+      prompt.textContent=(fish.trophy?'Trophy ':'Caught ')+fishSpecies[fish.species].name+' · '+fish.lengthCm+' cm'+
+        (fish.best?' · New best':'')+' · +'+fish.points+' pts'+tally;
     }else if(recent && last.hitKind)prompt.textContent='Hit '+last.hitKind+(last.hitDead?' · Defeated':' · '+last.hitHp+' HP left')+tally;
-    else if(recent)prompt.textContent='Miss · Aim at nearby fish or wildlife'+tally;
+    else if(recent)prompt.textContent='Miss · The school scattered · Wait for it to settle'+tally;
     else if(!sharkNearby)prompt.textContent=(touch.active?'Aim at a fish · Tap Spear':'Aim at a fish · F or click to spear')+tally;
   }
   if(local.swimming && local.outOfAir)prompt.textContent='Out of air · Surfacing';
