@@ -21,7 +21,7 @@ import {leafSurface} from './drawbridges.js';
 import {causewayArch} from './causeway-arch.js';
 import {harborSigns,beachSigns,signalPost} from './scenery-layout.js';
 import {beach,beachIsland,onBeach,onBeachTerrain,onRockShore, sandHeight, beachBarriers} from './beach-layout.js';
-import {beachClubFixtures,beachClubFloor} from './beach-club.js';
+import {beachClubFixtures,beachClubFloor,beachClubPalms} from './beach-club.js';
 import {basketballBarriers,basketballFloor} from './basketball-layout.js';
 import {harborHouses, coastalStructureBarriers} from './harbor-key-structures.js';
 import {makeMilitaryShoreRocks} from './military-shore-rocks.js';
@@ -220,6 +220,6 @@ export const brickellMap = {
     ...harborSigns.flatMap(([x,z],i)=>[-1,1].map(side=>({postId:'harbor-'+i,x:x+side*1.3,z,w:.10,d:.10,h:2.58}))),
     ...beachSigns.flatMap(([x,z,yaw],i)=>[-1,1].map(side=>({
       x:x+side*1.72*Math.cos(yaw),z:z-side*1.72*Math.sin(yaw),w:.14,d:.14,h:2.1,postId:'beach-'+i,woodId:'sign-'+i,
-    })))], lookout:{x:38,z:-42}, trail:[], rocks:[], trees:[...palms,...lanternPalms].filter(p=>!roadway(p.x,p.z)),
+    })))], lookout:{x:38,z:-42}, trail:[], rocks:[], trees:[...palms,...lanternPalms].filter(p=>!roadway(p.x,p.z)).concat(beachClubPalms),
   buildings:activePlots,
 };

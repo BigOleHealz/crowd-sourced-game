@@ -1,6 +1,7 @@
 // All base footprints are shared by terrain, aircraft, the chart and scenery.
 import {causewayArch} from './causeway-arch.js';
 import {carrierRamp} from './eisenhower-carrier-layout.js';
+import {militaryStructureBarriers} from './military-base-layout.js';
 export const militaryIsland={west:-250,east:-133,north:-309,south:-151};
 export const militaryShore=[
   [-238,-309],[-145,-309],[-133,-297],[-133,-163],
@@ -83,6 +84,7 @@ export const militaryBarriers=[
     {x:h.x,z:h.z,w:h.w,d:h.d,bottom:6.1,h:7.0},
   ]),
   ...[-268,-236].map(z=>({x:-110.5,z,w:.38,d:.38,bottom:.56,h:1.13})),
+  ...militaryStructureBarriers,
 ];
 export const insideMilitary=(x,z)=>{
   const {west,east,north,south}=militaryIsland;

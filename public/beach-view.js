@@ -3,12 +3,19 @@ import {beachSigns} from './scenery-layout.js';
 import {addBeachShades} from './beach-shades.js';
 import {addLookouts} from './lifeguard-lookouts.js';
 import * as THREE from 'three';
+import {clubDeck,clubPool} from './beach-club.js';
 import { beach, beachIsland, beachTerrain, onBeachTerrain, onRockShore, courts, sandHeight } from './beach-layout.js';
 import {coastalBedHeight,harborShoreBedHeight,harborShoreRocks} from './brickell-map.js';
 import {addShoreBoulders} from './shore-rock-view.js';
 
 function addRockShoreBoulders(scene) {
   addShoreBoulders(scene,harborShoreRocks,'Harbor Key rock shore');
+}
+
+// The sand surface dips beneath the beach club pool so the shell shows under the water.
+function poolHollow(x,z){
+  const {x:px,z:pz,w,d,depth}=clubPool;
+  return Math.abs(x-px)<w/2+1.6 && Math.abs(z-pz)<d/2+1.6 ? clubDeck.y-depth-.15 : Infinity;
 }
 
 export function addBeach(scene,Batch) {
@@ -25,7 +32,7 @@ export function addBeach(scene,Batch) {
   const p=geometry.attributes.position, sandColors=[],rockColors=[],c=new THREE.Color();
   for(let i=0;i<p.count;i++){
     const x=xs[i%xs.length],z=p.getZ(i),y=onRockShore(x,z)?harborShoreBedHeight(x,z):coastalBedHeight(x,z);
-    p.setX(i,x);p.setY(i,y);
+    p.setX(i,x);p.setY(i,Math.min(y,poolHollow(x,z)));
     geometry.attributes.uv.setXY(i,x/4,z/4);
     const bx=Math.max(beach.west,Math.min(beach.east,x));
     const bz=Math.max(beach.north,Math.min(beach.south,z));

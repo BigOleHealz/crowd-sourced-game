@@ -35,7 +35,8 @@ export function harborUpperWindows(house,podiumTop=4.7){
   return windows;
 }
 
-const hut = {x:49,z:-210,w:6.1,d:4.7};
+// The public shade pavilion stands south of the beach club, short of the second court.
+const hut = {x:45.5,z:-227.6,w:6.1,d:4.7};
 const deckY = Math.max(...[-1,1].flatMap(side => [-1,1].map(end =>
   sandHeight(hut.x + side*hut.w/2, hut.z + end*hut.d/2)))) + .07;
 const canopyY = deckY + 2.57;

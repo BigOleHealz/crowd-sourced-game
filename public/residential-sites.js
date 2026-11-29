@@ -6,7 +6,7 @@ import {clubSalon} from './lantern-buildings-layout.js';
 
 export const homes=[
   {id:'casa',estate:0,parts:villaWings,siding:0xd4c4a7,roof:0xc9c3af},
-  {id:'mare',estate:1,parts:[mareBase,...mareUpper,mareLoggiaRoof],siding:0xe5d6b8,roof:0xb4afa3},
+  {id:'mare',estate:1,parts:[mareBase,...mareUpper,mareLoggiaRoof],siding:0xe8bf98,roof:0xa85f43},
   {id:'club-salon',parts:[clubSalon],siding:0xc5b092,roof:0x5c5551},
   ...harborHouses.map((b,i)=>({id:'harbor-'+i,parts:[{...b,h:b.eave}],siding:b.siding,roof:b.roof})),
   ...marketHalls.map((b,i)=>({id:'harbor-market-'+i,parts:[{...b,h:b.eave}],siding:0xb7b7a9,roof:0x777b76})),
