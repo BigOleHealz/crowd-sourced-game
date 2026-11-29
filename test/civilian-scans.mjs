@@ -4,7 +4,7 @@ import {setImmediate} from 'node:timers/promises';
 import {Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {civilianLooks,civilianScanLooks} from '../public/civilian-style.js';
-import {createCivilianScans,scanModelFor,policeScanModels,roleScanModels,athleteScanModels} from '../public/civilian-scans.js';
+import {createCivilianScans,scanModelFor,policeScanModels,countyScanModels,roleScanModels,athleteScanModels} from '../public/civilian-scans.js';
 import {fitCharacterScan} from '../public/player-scan.js';
 import {createRangerRig,poseRig} from '../public/ranger-pose.js';
 
@@ -34,7 +34,7 @@ for(const id of [1,'officer-1','lucero-daniel','shipwreck-1']){
 // Officers wear the police scans in the city only; staff and named locals get their own.
 assert.equal(scanModelFor({id:'patrol-1',officer:true},true),policeScanModels.male);
 assert.equal(scanModelFor({id:'patrol-0',officer:true},true),policeScanModels.female);
-assert.equal(scanModelFor({id:'patrol-1',officer:true},false),undefined);
+assert.equal(scanModelFor({id:'patrol-1',officer:true},false),countyScanModels.male);
 assert.equal(scanModelFor({id:'lucero-7',venue:'club',lookId:'rival-maia'}),undefined);
 // Club Lucero's dancers wear scans; the host keeps his dressed rig.
 assert.equal(scanModelFor({id:'lucero-luz',venue:'lucero'}),athleteScanModels.swimFemale);
@@ -98,7 +98,7 @@ for(const id of residents){
     }
   }
 }
-for(const model of new Set([...Object.values(policeScanModels),...Object.values(athleteScanModels),...Object.values(roleScanModels)])){
+for(const model of new Set([...Object.values(policeScanModels),...Object.values(athleteScanModels),...Object.values(countyScanModels),...Object.values(roleScanModels)])){
   const buffer=await readFile(new URL('../public/civilians/civilian-'+model+'.glb',import.meta.url));
   const parts=[];
   (await parser.parseAsync(buffer.buffer.slice(buffer.byteOffset,buffer.byteOffset+buffer.byteLength),'')).scene
