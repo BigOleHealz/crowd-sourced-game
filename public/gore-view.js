@@ -10,6 +10,8 @@ const UP=new THREE.Vector3(0,1,0);
 const BLOOD=[0x7c0709,0x5e0406,0x941012,0x480305];
 const TISSUE=[0x7d1f24,0xa4464d,0x5c1418,0x8e2d33];
 const BONE=0xd9cbb3;
+const BRAIN=[0xd7a19c,0xc3837f,0xe4b8b0,0xa8636a];
+const BRAIN_FLAG=10; // added to a decal kind: pink-grey matter flecks through the blood
 const LIMBS=new Set(['leftArm','rightArm','leftLeg','rightLeg']);
 // Joint segments of the ranger rig in each joint's local space: [key,yStart,yEnd,minRadius,maxRadius].
 const SEGMENTS=[['head',.04,.30,.075,.115],['upper',.98,1.47,.10,.19],['body',.80,1.0,.10,.17],
@@ -27,8 +29,13 @@ const decalVertex=`attribute vec4 stamp;uniform float now;varying vec2 vUv;varyi
 const decalFragment=`uniform float now;varying vec2 vUv;varying vec4 vStamp;varying float vAge;
   #include <fog_pars_fragment>
   float hash(float n){return fract(sin(n)*43758.5453);}
+  // Sine-free hash: large sin() arguments lose precision on some GPUs and stipple.
+  float hash2(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    float a=hash2(i),b=hash2(i+vec2(1,0)),c=hash2(i+vec2(0,1)),d=hash2(i+vec2(1,1));
+    return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
   void main(){
-    float seed=vStamp.z,kind=vStamp.w,life=vStamp.y,age=vAge;
+    float seed=vStamp.z,brain=step(9.5,vStamp.w),kind=floor(vStamp.w-10.*brain+.5),life=vStamp.y,age=vAge;
     if(age<0. || age>life)discard;
     bool pool=kind>.5 && kind<1.5, wall=kind>1.5;
     vec2 c=vUv*2.-1.;
@@ -57,6 +64,13 @@ const decalFragment=`uniform float now;varying vec2 vUv;varying vec4 vStamp;vary
     vec3 wet=mix(vec3(.20,.007,.010),vec3(.10,.003,.005),clamp(depth,0.,1.));
     vec3 dried=vec3(.065,.012,.008);
     vec3 col=mix(wet,dried,smoothstep(6.,45.,age));
+    if(brain>.5){
+      // Lumpy brain matter sits in the blood and greys as it dries.
+      vec2 q=c*4.+fract(seed*.137)*13.;
+      float lump=noise(q)*.65+noise(q*2.3+7.)*.35;
+      float matter=smoothstep(.55,.72,lump)*smoothstep(edge,edge*.45,r);
+      col=mix(col,mix(vec3(.52,.24,.23),vec3(.30,.20,.19),smoothstep(10.,60.,age)),matter*.85);
+    }
     float shine=pool ? pow(max(0.,1.-length(c-vec2(-.2,.25))/max(edge*.55,.001)),3.)*.10*(1.-smoothstep(10.,40.,age)) : 0.;
     col+=vec3(shine,shine*.6,shine*.6);
     float fade=1.-smoothstep(life*.72,life,age);
@@ -150,9 +164,9 @@ export function goreView(scene,{random=Math.random,avatars=null}={}){
   const detail=p=>!haveCamera ? 1 : Math.max(.35,1-Math.max(0,Math.sqrt(camPos.distanceToSquared(p))-30)/80);
   const pick=list=>list[Math.floor(random()*list.length)];
 
-  function drop(pos,vel,size,color,life,{chunk=false,floor=-Infinity,leave=0,stretch=true}={}){
+  function drop(pos,vel,size,color,life,{chunk=false,floor=-Infinity,leave=0,stretch=true,brain=false,flat=false}={}){
     if(particles.length>=L.drops)particles.shift();
-    particles.push({pos:pos.clone(),vel:vel.clone(),size,color,life,remaining:life,chunk,floor,leave,stretch,
+    particles.push({pos:pos.clone(),vel:vel.clone(),size,color,life,remaining:life,chunk,floor,leave,stretch,brain,flat,
       spin:chunk?new THREE.Quaternion().setFromEuler(new THREE.Euler(random()*6,random()*6,random()*6)):null,
       axis:chunk?new THREE.Vector3(random()-.5,random()-.5,random()-.5).normalize():null,settled:false});
   }
@@ -177,15 +191,15 @@ export function goreView(scene,{random=Math.random,avatars=null}={}){
     const floor=groundHeight(x,z,y+.35,world?.doors);
     return Number.isFinite(floor) ? floor : -Infinity;
   }
-  function groundSplat(x,y,z,size,yaw,stretch,world,life=55){
+  function groundSplat(x,y,z,size,yaw,stretch,world,life=55,brain=false){
     const floor=floorAt(x,y,z,world);
     if(!(floor>MAP.waterY+.03) || y-floor>2.4)return;
-    stamp(tmp.set(x,floor+.022,z),UP,yaw,size,size*stretch,life,DECAL_SPLAT);
+    stamp(tmp.set(x,floor+.022,z),UP,yaw,size,size*stretch,life,DECAL_SPLAT+(brain?BRAIN_FLAG:0));
   }
   // March a short way past the wound; the first solid column becomes the wall.
   // Walls are treated as axis-aligned, which matches most of the map's boxes.
   const wallNormal=new THREE.Vector3(),wallAt=new THREE.Vector3();
-  function wallSplat(point,dir,size,world){
+  function wallSplat(point,dir,size,world,brain=false){
     const flat=Math.hypot(dir.x,dir.z);
     if(flat<.3)return false;
     const dx=dir.x/flat,dz=dir.z/flat,step=.2,y=point.y;
@@ -197,7 +211,7 @@ export function goreView(scene,{random=Math.random,avatars=null}={}){
         if(xWall)wallNormal.set(-Math.sign(dx),0,0);else wallNormal.set(0,0,-Math.sign(dz));
         // The blob sits in the top quarter of a quad twice as tall as wide.
         wallAt.set((px+nx)/2,y-size*.5,(pz+nz)/2).addScaledVector(wallNormal,.03);
-        stamp(wallAt,wallNormal,0,size,size*2,60,DECAL_WALL);
+        stamp(wallAt,wallNormal,0,size,size*2,brain?75:60,DECAL_WALL+(brain?BRAIN_FLAG:0));
         return true;
       }
       px=nx;pz=nz;
@@ -224,6 +238,37 @@ export function goreView(scene,{random=Math.random,avatars=null}={}){
       const v=tmp.set(Math.cos(a)*s,(1.6+3.4*random())*scale,Math.sin(a)*s);
       const bone=i%5===4;
       drop(point,v,(bone ? .015+.018*random() : .024+.04*random())*scale,bone?BONE:pick(TISSUE),14+6*random(),{chunk:true,floor,leave:1});
+    }
+  }
+  // A killing headshot: the skull bursts, brain matter and bone fly out mostly
+  // along the shot, and anything they reach is painted with blood and brain.
+  function headExplosion(at,dir,floor,world,n){
+    const out=new THREE.Vector3();
+    for(let i=0;i<n(18);i++){
+      out.set(random()-.5,random()*.9,random()-.5).multiplyScalar(1.6).addScaledVector(dir,.9+random()).normalize()
+        .multiplyScalar(2.6+4.2*random());
+      drop(at,out,.026+.04*random(),pick(BRAIN),16+6*random(),{chunk:true,floor,leave:1,brain:true});
+    }
+    for(let i=0;i<n(10);i++){
+      out.set(random()-.5,random()*.8,random()-.5).multiplyScalar(2).addScaledVector(dir,.6).normalize().multiplyScalar(3+4*random());
+      drop(at,out,.02+.025*random(),i%3?BONE:0xc9b49a,16+6*random(),{chunk:true,floor,leave:i%2,flat:true});
+    }
+    for(let i=0;i<n(26);i++){
+      out.set(random()-.5,random()*1.2,random()-.5).multiplyScalar(2.2).addScaledVector(dir,.7).normalize().multiplyScalar(3+5*random());
+      drop(at,out,.012+.018*random(),pick(BLOOD),.6+.7*random(),{floor,leave:i%3===0?1:0});
+    }
+    mistBurst(at,dir,n(4),2.4);
+    mistBurst(at,UP,n(3),2);
+    // Paint the wall behind the victim and a fan of nearby surfaces.
+    wallSplat(at,dir,1.5,world,true);
+    const yaw=Math.atan2(dir.x,dir.z);
+    for(let i=0;i<4;i++){
+      const a=yaw+(i-1.5)*.75+(random()-.5)*.3;
+      wallSplat(at,out.set(Math.sin(a),0,Math.cos(a)),.7+.4*random(),world,true);
+    }
+    for(let i=0;i<4;i++){
+      const a=yaw+(random()-.5)*2.2,d=.9+2.2*random();
+      groundSplat(at.x+Math.sin(a)*d,at.y,at.z+Math.cos(a)*d,.45+.5*random(),a,1.3+random(),world,75,true);
     }
   }
   function findAvatar(id,point){
@@ -313,8 +358,9 @@ export function goreView(scene,{random=Math.random,avatars=null}={}){
     spray(at,dir,n(10+30*heavy),3.2+3.5*heavy,.28+.25*heavy,.016,floor,3);
     spray(at,dir.clone().negate(),n(3+6*heavy),1.4+1.2*heavy,.45,.012,floor,0);
     mistBurst(at,dir,n(1+4*heavy),.8+1.1*heavy);
-    if(fatalHead){
-      gibs(at,n(part==='dogHead'?7:12),1,floor);
+    if(part==='headPop')headExplosion(at,dir,floor,world,n);
+    else if(fatalHead){
+      gibs(at,n(7),1,floor);
       mistBurst(at,UP,n(2),1.6);
     }
     const flat=Math.hypot(dir.x,dir.z),yaw=Math.atan2(dir.x,dir.z);
@@ -364,18 +410,24 @@ export function goreView(scene,{random=Math.random,avatars=null}={}){
     if(!t){t={dead:false,poolAt:0,pooled:false,hp:state.hp};tracked.set(avatar,t);}
     const lost=state.lostParts;
     if(lost)for(const part of Object.keys(lost))if(part!=='torso' && (part!=='head' || state.dead))addStump(avatar,part);
-    if(state.dead && !t.dead){t.dead=true;t.poolAt=time+.9;t.pooled=false;}
+    if(state.dead && !t.dead){t.dead=true;t.poolAt=time+.9;t.poolBy=time+4.5;t.pooled=false;t.still=0;t.last=null;}
     if(!state.dead && t.dead){t.dead=false;forget(avatar,false);}
     // A heal or respawn closes the wounds the previous life collected.
     if(Number.isFinite(state.hp) && Number.isFinite(t.hp) && state.hp>t.hp)clearWounds(avatar);
     t.hp=state.hp;
     if(t.dead && !t.pooled && time>=t.poolAt){
-      t.pooled=true;
-      if(state.swimming || state.deathKind==='blast' || !avatar.root?.visible)return;
+      if(state.swimming || state.deathKind==='blast' || !avatar.root?.visible){t.pooled=true;return;}
+      // Wait for a ragdoll to come to rest (thrown bodies travel for a few seconds).
       const hips=(avatar.body??avatar.root).getWorldPosition(new THREE.Vector3());
+      const frame=Math.max(1e-3,time-(t.lastTime??time-1/60));
+      const speed=t.last ? hips.distanceTo(t.last)/frame : Infinity;
+      t.last=hips;t.lastTime=time;
+      t.still=speed<.25 ? t.still+frame : 0;
+      if(t.still<.35 && time<t.poolBy)return;
+      t.pooled=true;
       if(!near(hips))return;
-      const ground=floorAt(hips.x,state.y ?? hips.y,hips.z,world);
-      if(!(ground>MAP.waterY+.04) || Math.abs(ground-(state.y ?? ground))>.9)return;
+      const ground=floorAt(hips.x,hips.y,hips.z,world);
+      if(!(ground>MAP.waterY+.04) || hips.y-ground>1.2)return;
       const extra=lost ? Object.keys(lost).length*.25 : 0;
       stamp(tmp.set(hips.x,ground+.026,hips.z),UP,random()*6,1.25+extra,1.05+extra,75,DECAL_POOL);
     }
@@ -423,7 +475,7 @@ export function goreView(scene,{random=Math.random,avatars=null}={}){
           if(p.floor<=MAP.waterY+.02){p.remaining=0;continue;}
           if(p.leave){
             const speed=Math.hypot(p.vel.x,p.vel.z);
-            groundSplat(p.pos.x,p.floor+.3,p.pos.z,(p.chunk?3.2:5.5)*p.size+.04,Math.atan2(p.vel.x,p.vel.z),1+Math.min(2.2,speed*.35),world);
+            groundSplat(p.pos.x,p.floor+.3,p.pos.z,(p.chunk?3.2:5.5)*p.size+.04,Math.atan2(p.vel.x,p.vel.z),1+Math.min(2.2,speed*.35),world,55,p.brain);
             p.leave=0;
           }
           if(p.chunk && Math.abs(p.vel.y)>1.4){
@@ -438,7 +490,8 @@ export function goreView(scene,{random=Math.random,avatars=null}={}){
       if(p.chunk){
         if(!p.settled)p.spin.multiply(spinStep.setFromAxisAngle(p.axis,dt*9));
         dummy.quaternion.copy(p.spin);
-        dummy.scale.set(p.size,p.size*.7,p.size*1.2).multiplyScalar(shrink);
+        if(p.flat)dummy.scale.set(p.size*1.5,p.size*.22,p.size*1.1).multiplyScalar(shrink);
+        else dummy.scale.set(p.size,p.size*.7,p.size*1.2).multiplyScalar(shrink);
       }else{
         const speed=p.vel.length();
         if(speed>.05)dummy.quaternion.setFromUnitVectors(UP,tmp2.copy(p.vel).divideScalar(speed));else dummy.quaternion.identity();
