@@ -19,7 +19,9 @@ export function towerRubbleView(scene){
     geometry.computeVertexNormals();
     const mound=new THREE.Mesh(geometry,stone);mound.position.set(b.x,0,b.z);
     mound.name='Tower rubble '+b.towerId;mound.receiveShadow=true;scene.add(mound);
-    const count=80,mesh=new THREE.InstancedMesh(box,material,count),pieces=[];
+    // The loose debris on top comes from the collapse simulation; keep a few
+    // half-buried blocks so the heap's surface does not look poured.
+    const count=24,mesh=new THREE.InstancedMesh(box,material,count),pieces=[];
     mesh.frustumCulled=false;mesh.receiveShadow=true;scene.add(mesh);
     for(let i=0;i<count;i++){
       const x=b.x+(rand()-.5)*b.w*.91,z=b.z+(rand()-.5)*b.d*.91;

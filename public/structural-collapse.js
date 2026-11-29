@@ -3,24 +3,36 @@ import {housePieces} from './residential-falls.js';
 // in the renderer and server. Only the event, missing bays and age are sent.
 import {bandHeight,baysPerFloor,towerStride,towerCellBounds} from './tower-damage.js';
 import {casaSlabs} from './casa-luma.js';
+import {damageBias} from './collapse-direction.js';
 import {mareLoggiaRoof,mareParts,mareRoof} from './palazzo-mare.js';
 
 const estateSlabs=[casaSlabs,[...mareParts.filter(p=>p.kind==='slab'),mareLoggiaRoof,mareRoof]];
 const gravity=15;
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 
+function towerLean(missing){
+  const perRow=new Map();
+  for(const id of missing){const r=Math.floor(id%towerStride/baysPerFloor);perRow.set(r,(perRow.get(r)??0)+1);}
+  const full=[...perRow].filter(([,n])=>n>=baysPerFloor).map(([r])=>r);
+  const failRow=full.length?Math.min(...full):perRow.size?Math.min(...perRow.keys()):0;
+  return damageBias(missing.filter(id=>Math.floor(id%towerStride/baysPerFloor)!==failRow));
+}
 export function collapsePlan(event,buildings){
   const pieces=[];
   const direction=event.direction,dirLength=direction && Math.hypot(direction.x,direction.z);
   const ux=dirLength?direction.x/dirLength:0,uz=dirLength?direction.z/dirLength:0;
   let seed=123,end=0;
+  const topple=event.tower!=null && (event.lean??towerLean(event.missing??[]))>.3;
   for(const c of event.key)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   function piece(x,z,low,h,w,d,ground,delay,type,color,pitch=0,fall=gravity){
     if(h<.05 || w<.12 || d<.12)return;
     const drop=Math.max(.08,low-ground),duration=Math.sqrt(2*drop/fall);
     // A cave-in slumps out of its corner; a whole tower or house travels further.
-    const drift=dirLength?Math.min(event.caveTower!=null?1.1:event.tower!=null?9.5:3.25,.65+(low+h*.5-ground)*.23):0;
+    // A toppling tower throws its upper storeys far toward the struck side;
+    // a crushed one stays near its lot (matches tower-collapse-sim).
+    const drift=dirLength?(event.tower!=null && topple?Math.min(22,.65+(low+h*.5-ground)*.5):
+      Math.min(event.caveTower!=null?1.1:event.tower!=null?4:3.25,.65+(low+h*.5-ground)*.23)):0;
     const dx=(rand()-.5)*.45+ux*drift,dz=(rand()-.5)*.45+uz*drift;
     // Facade panels topple outward like the estate walls (glass lean is a feel guess).
     const wallLean=event.home && type!=='house-roof' ? .78 : type==='glass' ? .45 : .20;
