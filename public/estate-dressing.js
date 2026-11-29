@@ -1,21 +1,20 @@
 import {villaWings} from './casa-luma.js';
 import {mareBase,mareUpper} from './palazzo-mare.js';
-import {estatePiers,cypresses} from './lantern-buildings-layout.js';
+import {estatePiers} from './lantern-buildings-layout.js';
 // Exterior trim, garden planting and night glow for the two Lantern Point
 // mansions. Everything here merges into the district's existing batches, so it
 // adds no draw calls of its own and the shared estate ruin masks hide it with
 // the walls it is fixed to. Planting and gate piers stand outside the masks.
 const ivory=0xf1e5ca,stone=0xd6c3a0,shadowStone=0xb9a483,bronze=0x4a4134,charcoal=0x2f312d;
-const terracotta=0xb0674a,cypress=0x2f4a31,cypressLight=0x3f5c3a,lamp=0xffe2a8;
+const terracotta=0xb0674a,lamp=0xffe2a8;
 
 export function dressEstates({box,masonry,cyl,leaf,glowBox,glowCyl,uplight}){
   dressCasa({box,masonry,cyl,glowBox,glowCyl});
   dressPalazzo({box,masonry,cyl,glowBox,glowCyl});
   for(const p of estatePiers)gatePier(p,{box,masonry,glowBox});
-  for(const t of cypresses)cypressTree(t,{box,cyl,leaf});
-  // Palm and cypress uplights: a bronze can at the foot and a faint additive cone.
+  // Palm uplights: a bronze can at the foot and a faint additive cone.
   for(const [x,z,height] of [[-39,-378,6.4],[-11,-378,6.4],[-39,-412,6.4],[-11,-412,6.4],
-    [10.5,-457.4,6.6],[39.4,-456.2,6.6],[40.4,-436.1,6.6],...cypresses.map(t=>[t.x,t.z,t.h])]){
+    [10.5,-457.4,6.6],[39.4,-456.2,6.6],[40.4,-436.1,6.6],...[16,22,28,34].map(x=>[x,-455.6,6.6])]){
     const dx=.42;
     cyl(bronze,x+dx,.06,z+.3,.2,.12);
     glowCyl(lamp,x+dx,.125,z+.3,.13,.02);
@@ -138,15 +137,4 @@ function gatePier({x,z,w,d,h},{box,masonry,glowBox}){
   for(const dx of [-.14,.14])for(const dz of [-.14,.14])box(bronze,x+dx,h*.9+.33,z+dz,.03,.44,.03);
   box(bronze,x,h*.9+.57,z,.40,.06,.40);
   box(bronze,x,h*.9+.66,z,.16,.12,.16);
-}
-
-// A slender Italian cypress: a dark core with tufts that narrow to the tip.
-function cypressTree({x,z,h},{box,cyl,leaf}){
-  cyl(0x5b4a37,x,.45,z,.2,.9);
-  const r=h*.075;
-  leaf(cypress,x,h*.5+.3,z,r*2,h*.95,r*2);
-  for(let k=0;k<9;k++){
-    const t=k/8,a=k*2.4+x,o=r*(.55-.3*t),size=r*(1.5-.8*t);
-    leaf(k%3?cypress:cypressLight,x+Math.cos(a)*o,.9+h*(.08+.78*t),z+Math.sin(a)*o,size,h*.24,size,0,a);
-  }
 }
