@@ -1412,7 +1412,8 @@ export function createScene(canvas) {
     if(scan && !infected){
       const rig=createRangerRig();
       fitCharacterScan(rig,scan,'Civilian scan',true);
-      rig.civilian=civilianScanLooks[id];rig.civilianScan=scan;rig.tools=[];
+      rig.civilian=officer?undefined:civilianScanLooks[id]??look;rig.civilianScan=scan;
+      rig.tools=officer?carriedEquipment(rig.upper,scene,Batch):[];
       scene.add(rig.root);
       return finishAvatar(scene,rig,material,shadowMap,name);
     }
