@@ -75,10 +75,13 @@ try{
   try{
     await until(()=>first.frame.world.survival.wave>=2 && second.frame.world.survival.wave>=2,32000);
   }finally{clearInterval(fire);}
-  assert.equal(first.frame.world.survival.score,600);
+  // Six wave-one kills are worth 600 before combos, plus the 250 or 500 point clear bonus.
+  const cleared=first.frame.world.survival;
+  assert(cleared.score>=850 && cleared.score<=600*3+500,'score '+cleared.score);
+  assert.equal(cleared.bonus.wave,1);assert.equal(cleared.bonus.points,cleared.bonus.flawless?500:250);
   assert.equal(second.frame.world.survival.kills,6);
   const late=await join(path);
-  assert.equal(late.frame.world.survival.score,600);
+  assert.equal(late.frame.world.survival.score,cleared.score);
   await until(()=>first.frame.world.survival.phase==='finished' && second.frame.world.survival.phase==='finished',36000);
   assert.deepEqual(first.frame.world.survival,second.frame.world.survival);
   assert(first.frame.players.every(p=>p.dead));
@@ -94,7 +97,7 @@ try{
 
 // Isolate the last kill of a wave while one teammate is down.
 process.env.GOY_THEFT_AUTO_MAP='brickell';
-const {zombieSurvival}=await import('../zombie-survival.js');
+const {zombieSurvival,comboMultiplier}=await import('../zombie-survival.js');
 const run=zombieSurvival();
 const squad=new Map([1,2].map(id=>[id,{id,inputs:[],lastSeq:0}]));
 run.start(squad,0);
@@ -107,7 +110,38 @@ for(let tick=0;tick<500 && run.state.wave===1;tick++){
 }
 assert.equal(run.state.wave,2);
 assert.equal(down.life.hp,100);
-assert.equal(run.state.score,600);
+// The six kills land inside one combo window, and a downed teammate denies the flawless bonus.
+const chained=[1,2,3,4,5,6].reduce((sum,combo)=>sum+Math.round(100*comboMultiplier(combo)),0);
+assert.equal(run.state.score,chained+250);
+assert.deepEqual(run.state.bonus,{wave:1,points:250,flawless:false});
+assert.deepEqual([1,2,3,5,8].map(comboMultiplier),[1,1.5,2,3,3]);
+
+{
+  // Every fifth wave is led by a six-times-tougher Brute worth ten kills, and the best score is kept.
+  const run=zombieSurvival(),squad=new Map([[1,{id:1,inputs:[],lastSeq:0}]]);
+  run.start(squad,0);
+  const actors=[];let brute;
+  for(let tick=0;tick<20000 && run.state.wave<6;tick++){
+    run.advance(squad,actors,tick,{hp:{}});
+    squad.get(1).life.hp=100;
+    for(const actor of actors){
+      if(actor.brute)brute??=actor;
+      actor.life.hp=0;
+    }
+  }
+  assert(brute,'Wave five spawns a Brute');
+  assert.equal(brute.name,'Brute');
+  assert.equal(brute.maxHp,(65+40)*6);
+  squad.get(1).life.hp=0;
+  run.advance(squad,actors,20001,{hp:{}});
+  assert.equal(run.state.phase,'finished');
+  assert(run.state.newBest && run.state.best===run.state.score);
+  // Play again builds a fresh run from the same records.
+  const records={best:0,bestWave:0},first=zombieSurvival(records);
+  first.start(squad,0);first.state.score=900;squad.get(1).life.hp=0;first.advance(squad,[],1,{hp:{}});
+  const again=zombieSurvival(records);
+  assert.equal(again.state.best,900,'The best score survives a new run');
+}
 
 // Cross the old east construction line in both phases and take the horde
 // to another island. Use normal movement and the same collision map as the server.

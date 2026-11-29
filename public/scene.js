@@ -1707,7 +1707,9 @@ export function createScene(canvas) {
       if(!a) {
         const rival = typeof state.id === 'string';
         if(state.infected){
-          a=resident(state.id,'Infected',false,infectedLook(state.infected),state.infected);
+          a=resident(state.id,state.brute?'Brute':'Infected',false,infectedLook(state.infected),state.infected);
+          // A Brute is a head taller and broader than the rest of its wave.
+          if(state.brute)a.root.scale.setScalar(1.25);
         }else a=state.officer || (CITY && rival && (state.venue || civilianLooks[state.evacLook??state.id] || cabaretLooks[state.id] || bankLooks[state.id] || dealerLooks[state.id] || basketballLooks[state.id] || volleyballLooks[state.id])) ? resident(state.id,state.name,state.officer,state.lookId??state.evacLook,0,civilianScan) : hiker(scene,state.id,rival ? (state.id==='rival-fern' ? 0xae6974 : 0x868854) : state.color,material,uniform,visorMaterials,shadowMap,state.name || (teamNames[state.team]??'Hiker')+' '+state.id,appearance,diver);
         a.root.name='Actor '+state.id;
         avatars.set(state.id,a);

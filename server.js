@@ -123,6 +123,7 @@ const step = 1 / 30;
 const players = new Map();
 const departedScores=new Map();
 let match, survival;
+const survivalRecords={best:0,bestWave:0};
 function canPlayVolleyball(world,player){
   const id=player.id,feet=player.state;
   return player.life.hp && !player.life.fall && feet.grounded && !feet.swimming && !feet.climb && !feet.parachute &&
@@ -178,7 +179,7 @@ function freshWorld(){
     w.basketball=game.state;
   }
   if(zombies){
-    survival=zombieSurvival();
+    survival=zombieSurvival(survivalRecords);
     w.survival=survival.state;
   }else if(mode){
     match=createMatch(mode);
