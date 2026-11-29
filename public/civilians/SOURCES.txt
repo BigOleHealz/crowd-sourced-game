@@ -12,8 +12,8 @@ civilian-3.glb   business-female-04
 civilian-4.glb   male-adult-05
 civilian-5.glb   female-adult-11
 civilian-6.glb   police-male-03      (city patrol officers)
-civilian-7.glb   security-female-01  (city patrol officers)
-civilian-8.glb   business-female-01  (bank teller)
+civilian-7.glb   security-female-01  (city and county officers)
+civilian-8.glb   business-female-01  (bank teller, casino dealer)
 civilian-9.glb   business-male-01    (bank customer)
 civilian-10.glb  female-adult-05     (bank customer)
 civilian-11.glb  female-adult-07     (Marisol)
@@ -30,5 +30,6 @@ civilian-21.glb  sports-female-02    (basketball, Maya)
 civilian-22.glb  sports-male-03      (basketball, Nico)
 civilian-23.glb  female-adult-15     (beach club bartender)
 civilian-24.glb  female-party-01     (Vera, Club Lucero VIP)
+civilian-25.glb  security-male-01    (rural county deputies)
 
 Pinewatch fitted these assets to its pedestrian animation rig for real-time rendering.
