@@ -1,6 +1,7 @@
 import {estateCollection} from './estate-collection.js';
 import {dressPalmaArchitecture} from './palma-architecture.js';
 import {casinoFloor} from './casino-floor-view.js';
+import {palmaLobby} from './palma-lobby-view.js';
 import {paneBatch} from './pane-damage-view.js';
 import {frontageGlassMaterial} from './frontage-glass-material.js';
 import * as THREE from 'three';
@@ -267,12 +268,26 @@ export function resortExterior(scene,Batch,panorama){
       return;
     }
     if(kind==='chair'){
-      batch.add(disc,C.bronze,x,base+.14,z,w*.50,.26,d*.5);
-      batch.add(ball,color,x,base+.39,z,w,.24,d);
-      batch.add(ball,color,x+w*.39,base+.57,z,.17,.53,d);
-      for(const side of [-1,1])batch.add(ball,color,x+.04,base+.50,z+side*d*.42,w*.77,.17,.11);
+      // Gilded salon chair in crimson velvet, back to the east, facing the stage.
+      for(const u of [-1,1])for(const v of [-1,1])box(batch,0xd8b25a,x+u*w*.36,base+.21,z+v*d*.36,.045,.42,.045);
+      box(batch,0xd8b25a,x,base+.43,z,w*.86,.05,d*.86);
+      batch.add(ball,0x7a1a2a,x,base+.5,z,w*.88,.13,d*.86);
+      for(const v of [-1,1])box(batch,0xd8b25a,x+w*.4,base+.78,z+v*d*.4,.05,.68,.05);
+      batch.add(ball,0x7a1a2a,x+w*.4,base+.8,z,.08,.56,d*.74);
+      batch.add(ball,0xd8b25a,x+w*.4,base+1.12,z,.07,.07,d*.4);
       return;
     }
+    if(kind==='desk'){
+      // Concierge: black marble body with gilded fluting, white marble top and a lit lip.
+      box(batch,0x1d1c1e,x,base+(h-.07)/2,z,w*.97,h-.07,d*.9);
+      for(let j=1;j<12;j++)box(batch,0xd8b25a,x+(j/12-.5)*w*.97,base+h*.47,z+d*.455,.025,h*.7,.012);
+      box(batch,0xf2ebdf,x,base+h-.035,z,w+.12,.07,d+.14);
+      box(batch,0xd8b25a,x,base+.07,z,w*.985,.1,d*.93);
+      box(glow,0xffd79a,x,base+h-.09,z+d*.46,w*.95,.02,.02);
+      return;
+    }
+    if(kind==='tread'){box(batch,0xf3ece0,x,base+h-.11,z,w,.22,d);return;}
+    if(kind==='rail'){box(metal,0xd8b25a,x,base+1.06,z,w,.07,d);return;}
     if(kind==='sofa'){
       box(batch,C.bronze,x,base+.13,z,w*.89,.19,d*.83);
       box(batch,color,x,base+.36,z,w,.34,d);
@@ -407,6 +422,7 @@ export function resortExterior(scene,Batch,panorama){
     const lamp=new THREE.PointLight(tint,38,13,2);group.add(lamp);return lamp;
   });
   const interiorMeshes=[],casino=casinoFloor({group,Batch,stoneMat,metalMat,litMat,glow,metal});
+  const lobby=palmaLobby({group,Batch,stoneMat,metalMat,litMat});
   let chaiseFallback,importedSeat,requestedSeat=false;
   for(const level of resortLevels){
     const furniture=new Batch();
@@ -432,6 +448,7 @@ export function resortExterior(scene,Batch,panorama){
       const permanent=['slab','glass','rail','balustrade','stoneBand','jamb','poolBed'].includes(p.kind);
       renderPart(p,permanent?stone:furniture);
     }
+    lobby.stairs(level,furniture);
     const mesh=furniture.mesh(group,stoneMat);if(mesh){mesh.name=level.name;interiorMeshes.push({mesh,y:level.y});}
   }
   const penthouseFurniture=house.finish();
@@ -466,7 +483,7 @@ export function resortExterior(scene,Batch,panorama){
       updateGlass(doors?.brokenPanes);lastGlassEvent=seq;hadBrokenPanes=damaged;
     }
     waterTime.value=(waterTime.value+dt)%8192;
-    tickFountain(dt,local);casino.update(dt,local);fallMat.uniforms.time.value=(fallMat.uniforms.time.value+dt)%1200;
+    tickFountain(dt,local);casino.update(dt,local);lobby.update(local);fallMat.uniforms.time.value=(fallMat.uniforms.time.value+dt)%1200;
     const distance=Math.hypot(local.x+69,local.z-58);
     const topFloor=local.y>86 && local.y<101;
     const nearHall=local.x<-61 && local.x>-91 && local.z>31 && local.z<55 && local.y<10;
