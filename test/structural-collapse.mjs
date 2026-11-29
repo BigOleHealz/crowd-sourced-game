@@ -49,3 +49,22 @@ for(const kind of ['tower','casa','mare']){
   assert(!doors.structureFalls);assert(!newExpedition().doors.structureFalls);
   console.log(kind,'PASS',plan.pieces.length,'deterministic falling sections; contact tick',died,'; escaped, bystander, overhead, reset and late join');
 }
+
+{
+  // Intact towers shed two-storey, two-bay curtain-wall panels, and landed
+  // sections stay whole before sinking into the rubble.
+  const {restSeconds,settleSeconds}=await import('../public/structural-collapse.js');
+  const b=MAP.buildings.find(b=>b.towerId!=null);
+  const plan=collapsePlan({key:'tower-'+b.towerId,tower:b.towerId,missing:[],direction:{x:1,z:0}},MAP.buildings);
+  const merged=plan.pieces.filter(p=>p.type==='glass' && p.rows===2 && p.cols===2);
+  assert(merged.length>0,'intact facades break away in merged panels');
+  assert(merged.every(p=>p.h>4),'merged panels span two storeys');
+  const breached=collapsePlan({key:'tower-'+b.towerId,tower:b.towerId,missing:[b.towerId*256],direction:{x:1,z:0}},MAP.buildings);
+  assert(breached.pieces.some(p=>p.type==='glass' && !p.rows),'bays beside a breach fall as single panels');
+  const p=plan.pieces[0];
+  const resting=piecePose(p,p.land+restSeconds*.9,{}),gone=piecePose(p,p.land+restSeconds+settleSeconds,{});
+  assert.equal(resting.w,p.w);assert.equal(resting.h,p.h);
+  assert(gone.w<1e-9 && gone.h<1e-9);
+  assert(plan.end>=Math.max(...plan.pieces.map(q=>q.land))+restSeconds+settleSeconds);
+  console.log('tower PASS',merged.length,'merged facade panels of',plan.pieces.length,'sections; landed sections rest',restSeconds,'s');
+}
