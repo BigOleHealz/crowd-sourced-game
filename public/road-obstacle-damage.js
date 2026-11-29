@@ -16,7 +16,7 @@ export function breakRoadObstacle(world,vehicle,object,vx,vz,incoming,team){
   if(object.fenceId && (tracks || [world.rover,world.rover2,world.rover3].includes(vehicle) && incoming>2.5)){
     if(breakMilitaryFence(doors,object.fenceId))return 'fence';
   }
-  if(tracks && object.treeId!=null && fellTree(doors,object,vx,vz,world.simTick))return 'tree';
+  if((tracks || object.clubPalm && incoming>2.5) && object.treeId!=null && fellTree(doors,object,vx,vz,world.simTick))return 'tree';
   if((tracks || incoming>.12) && tipFurniture(doors,object.piece,vx,vz))return 'furniture';
   if((object.paneId || object.sillPaneId) && (tracks || incoming>2.3)){
     const sill=object.sillPaneId;
