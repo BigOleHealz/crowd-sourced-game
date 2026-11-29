@@ -21,14 +21,29 @@ function restore(player, tick) {
   player.launcherLock = null;
 }
 
-export function zombieSurvival() {
-  const state = {phase:'lobby', wave:0, kills:0, score:0, waveKills:0, goal:0, readyIn:0};
+// Every fifth wave is led by a Brute. Quick kills chain a combo multiplier.
+export const bruteEvery=5, comboTicks=90, maxCombo=5;
+export const comboMultiplier=combo=>1+.5*(Math.min(maxCombo,Math.max(1,combo))-1);
+
+// records outlives each run's world, so Play again keeps the squad's best.
+export function zombieSurvival(records={best:0,bestWave:0}) {
+  const state = {phase:'lobby', wave:0, kills:0, score:0, waveKills:0, goal:0, readyIn:0, combo:0, best:records.best, bestWave:records.bestWave, bonus:null};
+  let comboUntil = 0;
   let spawned = 0, nextSpawn = 0, nextId = 0, startsAt = 0;
+
+  function finish() {
+    state.phase='finished';
+    state.combo=0;
+    if (state.score>state.best) {state.best=state.score; state.newBest=true;}
+    state.bestWave=Math.max(state.bestWave,state.wave);
+    Object.assign(records,{best:state.best,bestWave:state.bestWave});
+  }
 
   function nextWave(tick) {
     state.wave++;
     state.waveKills = spawned = 0;
     state.goal = 4 + 2*state.wave;
+    state.brute = state.wave%bruteEvery===0;
     state.phase = 'ready';
     startsAt = tick + 90;
     state.readyIn = 3;
@@ -54,10 +69,10 @@ export function zombieSurvival() {
     return null;
   }
 
-  function spawnZombie(position, tick) {
+  function spawnZombie(position, tick, brute=false) {
     const id = ++nextId;
-    const maxHp = 65 + 10*(state.wave-1);
-    return {id:'infected-'+id, name:'Infected', infected:id, yaw:0, moving:false, weapon:0,
+    const maxHp = (65 + 10*(state.wave-1))*(brute?6:1);
+    return {id:'infected-'+id, name:brute?'Brute':'Infected', infected:id, ...(brute && {brute:true}), yaw:0, moving:false, weapon:0,
       life:{...newLife(tick,false), hp:maxHp}, maxHp, nextBite:tick+18,
       state:position, lastAdvance:tick, progressX:position.x, progressZ:position.z};
   }
@@ -73,18 +88,27 @@ export function zombieSurvival() {
         z.downAt = tick;
         state.kills++;
         state.waveKills++;
-        state.score += 100*state.wave;
+        state.combo = tick<=comboUntil ? state.combo+1 : 1;
+        comboUntil = tick+comboTicks;
+        const base = (z.brute?1000:100)*state.wave;
+        state.score += Math.round(base*comboMultiplier(state.combo));
       }
       if (tick-z.downAt>=24) npcs.splice(i,1);
       else advanceFall(z,tick,1/30,world.hp,world);
     }
-    if (!living.length) {state.phase='finished'; return;}
+    if (!living.length) {finish(); return;}
+    if (state.combo && tick>comboUntil) state.combo=0;
     if (state.phase==='ready') {
       state.readyIn = Math.max(0,Math.ceil((startsAt-tick)/30));
       if (tick<startsAt) return;
       state.phase='active';
     }
     if (state.waveKills>=state.goal) {
+      // Clearing a wave pays a bonus, doubled if the whole squad is still standing.
+      const flawless = [...players.values()].every(p=>p.life.hp>0);
+      const bonus = 250*state.wave*(flawless?2:1);
+      state.score += bonus;
+      state.bonus = {wave:state.wave, points:bonus, flawless};
       for (const player of players.values()) {
         if (!player.life.hp) {
           const score = player.score;
@@ -99,7 +123,8 @@ export function zombieSurvival() {
     if (spawned<state.goal && tick>=nextSpawn && npcs.length<cap) {
       const position=approach(living,nextId+1+Math.floor(tick/30),world);
       if(position){
-        npcs.push(spawnZombie(position,tick));
+        // The Brute leads its wave so the squad sees it coming.
+        npcs.push(spawnZombie(position,tick,state.brute && spawned===0));
         spawned++;
       }
       nextSpawn = tick + Math.max(5,30-2*state.wave);
@@ -132,7 +157,7 @@ export function zombieSurvival() {
       if (z.moving) {
         // Use the same terrain and wall collisions as the squad, including on bridges.
         // Prone movement uses the same 1.05 m/s cap as a crawling survivor.
-        const speed = z.crawling ? .80 : (1.75+Math.min(2.8,(state.wave-1)*.27))/4.6;
+        const speed = z.crawling ? .80 : (1.75+Math.min(2.8,(state.wave-1)*.27))/4.6*(z.brute?.8:1);
         let x=dx/range, zMove=dz/range;
         for (const other of npcs) {
           if (other===z || !other.life.hp) continue;
@@ -164,16 +189,17 @@ export function zombieSurvival() {
       }
       if (!z.state.climb && range<=1.4 && Math.abs(target.state.y-z.state.y)<1.8 && tick>=z.nextBite) {
         const hpBefore = target.life.hp;
-        damageActor(target,9+2*state.wave,tick);
+        damageActor(target,(9+2*state.wave)*(z.brute?2:1),tick);
         if (target.life.hp < hpBefore) target.life.lastBiteTick = tick;
         z.nextBite = tick+26;
       }
     }
-    if (living.every(p=>!p.life.hp)) state.phase='finished';
+    if (living.every(p=>!p.life.hp)) finish();
   }
   return {state, advance, join:restore, start(players,tick) {
     if (state.phase!=='lobby' || !players.size) return false;
     for (const p of players.values()) restore(p,tick);
+    Object.assign(state, {wave:0, kills:0, score:0, combo:0, bonus:null, newBest:false});
     nextWave(tick);
     return true;
   }};
