@@ -1,52 +1,59 @@
 import * as THREE from 'three';
-import {emberStreams} from './ember-stream.js';
-import {flameSheets} from './flame-sheets.js';
+import {flameFx} from './flame-fx.js';
 import {burnScars} from './burn-scars.js';
 import {fireSite} from './district-fire.js';
+import {groundHeight} from './world.js';
 
-// All smoke and glow use the scene's existing bounded billboard pool.
+// All smoke uses the scene's existing bounded billboard pool; flames, the
+// liquid stream, embers, scorch and the flicker light come from flameFx.
 export function districtFireEffects(scene,puff,random){
-  const sheets=flameSheets(scene),scars=burnScars(scene),streams=emberStreams(scene);
+  const fx=flameFx(scene,{random,puff}),sheets=fx.tongues(36),actorSheets=fx.tongues(48),scars=burnScars(scene);
   const at=new THREE.Vector3(),velocity=new THREE.Vector3();
-  let delay=0,sequence=0;
+  let delay=0,sequence=0,focus=null,siteGlows=[];
   function pulse(shot){
     const dx=shot.to.x-shot.from.x,dy=shot.to.y-shot.from.y,dz=shot.to.z-shot.from.z;
     const length=Math.hypot(dx,dy,dz);
     if(length<.01)return;
-    streams.pulse(shot);
-    // The last few wisps peel off the visible end within the shared particle cap.
+    fx.stream(shot.shooter,shot.from,shot.to,shot.id);
+    // Fuel that lands on open ground keeps burning for a few seconds. This is
+    // display only: the server still applies burns to people and fire sites.
+    const floor=groundHeight(shot.to.x,shot.to.z,shot.to.y+.3);
+    if(Number.isFinite(floor) && shot.to.y-floor<.55 && shot.to.y-floor>-.4)fx.ground(shot.to.x,floor,shot.to.z);
+    // Oily black smoke and a few hot wisps roll off the far end of the jet.
     for(let i=0;i<3;i++){
-      const t=.72+.21*random();
-      at.set(shot.from.x+dx*t,shot.from.y+dy*t,shot.from.z+dz*t);
-      velocity.set((random()-.5)*.52,.64+random()*.62,(random()-.5)*.52);
-      puff(at,velocity.clone(),.13,.38,.16+random()*.14,i===0?0xffcf73:0xe47836,.74);
+      const t=.74+.2*random();
+      at.set(shot.from.x+dx*t,shot.from.y+dy*t+.2,shot.from.z+dz*t);
+      velocity.set((random()-.5)*.5+dx/length*.6,.7+random()*.6,(random()-.5)*.5+dz/length*.6);
+      if(i===0)puff(at,velocity.clone(),.16,.42,.22+random()*.12,0xffb35a,.62);
+      else puff(at,velocity.clone(),.35,1.5+random()*.8,1.2+random()*.6,i===1?0x2b2826:0x46403a,.58);
     }
   }
-  let actorSheets,actorDelay=0,emitActors=false;
+  let actorDelay=0,emitActors=false;
   function burningActor(actor,local){
     if(Math.hypot(actor.x-local.x,actor.z-local.z)>55)return;
-    const height=actor.stance==='prone'?.28:actor.stance==='crouch'?.8:1.12;
-    actorSheets??=flameSheets(scene);
-    actorSheets.add(actor.x,actor.y+height*.42,actor.z,.54,height*.90);
+    const prone=actor.stance==='prone',height=prone?.28:actor.stance==='crouch'?.8:1.12;
+    // Flames climb from the clothing at waist height and lick past the head.
+    fx.blaze(actorSheets,actor.x,actor.y+height*(prone?.2:.38),actor.z,
+      {width:prone?.95:.62,height:height*(prone?1.5:1.05),heat:1.05,smoke:0,sparks:1.4,light:.9});
     if(!emitActors)return;
-    for(let i=0;i<3;i++){
-      at.set(actor.x+(random()-.5)*.44,actor.y+height*(.55+.6*random()),actor.z+(random()-.5)*.34);
-      velocity.set((random()-.5)*.3,.8+random()*.7,(random()-.5)*.3);
-      puff(at,velocity.clone(),.16,.32,.37,i%2?0xffba53:0xe65720,.88);
-    }
+    at.set(actor.x+(random()-.5)*.3,actor.y+height*1.25,actor.z+(random()-.5)*.3);
+    velocity.set((random()-.5)*.3,.9+random()*.6,(random()-.5)*.3);
+    if((sequence+actor.x*7|0)%2)puff(at,velocity.clone(),.22,.95,.9+random()*.4,0x34302c,.58);
+    else puff(at,velocity.clone(),.14,.30,.30,0xff9a45,.75);
   }
   function update(doors,local,dt){
-    actorSheets?.begin();actorSheets?.tick(dt);
+    focus=local;fx.update(dt);actorSheets.begin();
     actorDelay-=dt;emitActors=actorDelay<=0;
-    if(emitActors)actorDelay=.09;
-    sheets.tick(dt);streams.update(dt);
-    if(!doors?.fires){sheets.begin();sheets.finish();scars.begin();scars.finish();return;}
+    if(emitActors)actorDelay=.12;
+    for(const g of siteGlows)fx.glow(g.x,g.y,g.z,g.strength);
+    if(!doors?.fires){siteGlows=[];sheets.begin();sheets.finish();scars.begin();scars.finish();return;}
     delay-=dt;if(delay>0)return;
-    delay=.12;sequence++;sheets.begin();scars.begin();
+    delay=.12;sequence++;sheets.begin();scars.begin();siteGlows=[];
     const active=Object.entries(doors.fires).filter(([,v])=>v.stage==='burning' && Math.hypot(local.x-v.x,local.z-v.z)<82)
       .sort(([,a],[,b])=>Math.hypot(local.x-a.x,local.z-a.z)-Math.hypot(local.x-b.x,local.z-b.z)).slice(0,3);
     for(const [id,f] of active){
       const site=fireSite(id),house=site.kind==='house',station=site.kind==='station',spread=f.level;
+      siteGlows.push({x:f.x,y:Math.max(1,f.y),z:f.z,strength:.8+spread*.35});
       const alongX=house && Math.abs(f.z-site.z)/site.d>Math.abs(f.x-site.x)/site.w;
       if(house)scars.add(site,f,alongX);
       // Fire travels along the siding from the point of impact. Give the
@@ -66,7 +73,8 @@ export function districtFireEffects(scene,puff,random){
           z=site.z+.62-(k%3)*.46;y=1;size=1.06;
         }else{x+=u*.9;z+=Math.sin(k*3.1)*.20;size=.77;}
         const variation=.82+.18*Math.sin(k*9.8);
-        sheets.add(x,y,z,size*(.46+spread*.31),size*(.54+spread*.91)*variation);
+        sheets.add(x,y,z,size*(.46+spread*.31),size*(.54+spread*.91)*variation,.85+spread*.12);
+        if(k===0 && spread>1)fx.embers(at.set(x,y+size*spread*.6,z),1,{spread:.8,lift:2});
       }
       for(let j=0;j<spread+1;j++){
         let x=f.x,y=f.y,z=f.z;
@@ -99,5 +107,5 @@ export function districtFireEffects(scene,puff,random){
     }
     sheets.finish();scars.finish();
   }
-  return {pulse,update,burningActor,finishActors:()=>actorSheets?.finish()};
+  return {pulse,update,burningActor,pilot:point=>fx.pilot(point),finishActors(){actorSheets.finish();fx.finish(focus);},fx};
 }
