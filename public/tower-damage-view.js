@@ -1,11 +1,17 @@
 import {towerRubbleView} from './tower-rubble-view.js';
 import * as THREE from 'three';
 import {bandHeight,towerBase,towerCellBounds,towerStride,baysAcross,baysPerFloor} from './tower-damage.js';
+import {interiorPlans} from './building-interiors.js';
 
 export function towerDamageView(scene,buildings,meshes,renderer) {
   const updateRuins=towerRubbleView(scene);
   const towers=buildings.filter(b=>b.towerId!=null);
   const towerById=new Map(towers.map(b=>[b.towerId,b]));
+  // Towers with modelled storeys show those rooms through a breach. Placeholder
+  // cross-walls and slab edges on the 4 m damage grid would box the bay in and
+  // draw floors where the real storeys are not, so they are kept only for
+  // towers without an interior plan.
+  const furnished=new Set(interiorPlans.filter(p=>p.levels.length && p.b.towerId!=null).map(p=>p.b.towerId));
   const west=Math.floor(Math.min(...towers.map(b=>b.x-b.w/2-2)));
   const north=Math.floor(Math.min(...towers.map(b=>b.z-b.d/2-2)));
   const width=Math.ceil(Math.max(...towers.map(b=>b.x+b.w/2+2)))-west;
@@ -117,6 +123,7 @@ export function towerDamageView(scene,buildings,meshes,renderer) {
         }
         particles=particles.slice(-64);
       }
+      if(furnished.has(b.towerId))continue;
       if(col>0 && !lost.has(id-1))block(concrete,left,y0+h/2,z,.12,h,d);
       if(col<baysAcross-1 && !lost.has(id+1))block(concrete,right,y0+h/2,z,.12,h,d);
       if(line>0 && !lost.has(id-baysAcross))block(concrete,x,y0+h/2,front,w,h,.12);

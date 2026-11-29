@@ -37,6 +37,8 @@ const masked=(x,y,z)=>data[(Math.floor((y-towerBase)/bandHeight)*depth+Math.floo
 assert.equal(masked(point.x,point.y,point.z),255,'the struck tower bay is hidden');
 assert.equal(masked(neighbor.x,point.y,neighbor.z),0,'another tower stays intact');
 
+const placeholders=scene.children.find(o=>o.isInstancedMesh && o.count>=0 && o.material.isMeshLambertMaterial && o.geometry.type==='BoxGeometry' && o!==room && o!==mesh);
+assert.equal(placeholders.count,0,'a furnished tower shows its rooms, not placeholder cross-walls and slab edges');
 update({collapsedTowers:[target.towerId]},0);
 assert.equal(masked(target.x,point.y,target.z),255,'collapse masks the struck tower');
 assert.equal(masked(neighbor.x,point.y,neighbor.z),0,'collapse leaves the other tower intact');
