@@ -18,5 +18,7 @@ civilian-9.glb   business-male-01    (bank customer)
 civilian-10.glb  female-adult-05     (bank customer)
 civilian-11.glb  female-adult-07     (Marisol)
 civilian-12.glb  female-adult-13     (Della)
+civilian-13.glb  sports-female-01    (Luz, Club Lucero)
+civilian-14.glb  female-party-01     (Vera, Club Lucero)
 
 Pinewatch fitted these assets to its pedestrian animation rig for real-time rendering.

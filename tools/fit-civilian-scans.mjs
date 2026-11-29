@@ -25,7 +25,10 @@ const sources = [
   ['business-male-01', '69a2a31535981e441cb692cfe2db82816b317cab75fea1f811ebbdda6dd18cd2'],
   ['female-adult-05', 'face41e20c04cd0f2af8e03d73c8b7f1750ce2be70e99227729a2bf1d4cc69a4'],
   ['female-adult-07', 'fbd98fd26f5a99af42e9ba04532d0eee41567efc5de6451c452fe718136aa3e5'],
-  ['female-adult-13', '75d2ea26d4ae00de890fb0d88e7b1266998d546e260c7b4df7398ecb74bf302f']
+  ['female-adult-13', '75d2ea26d4ae00de890fb0d88e7b1266998d546e260c7b4df7398ecb74bf302f'],
+  // Club Lucero dancers (civilian-13 onward).
+  ['sports-female-01', 'f4fbcd1bafdf6a636f3606efa9af486d47bea3a3d156efa4e2d631310a9bfadf'],
+  ['female-party-01', '749b5b54a36f1a7f2538b73b00a8b61dc1cefe5d2a6f0b286e0a32f24c108c8b']
 ];
 const sourceDirectory = process.argv[2];
 if (!sourceDirectory) throw new Error('Supply the directory containing the engine GLBs.');
@@ -131,7 +134,8 @@ function rigMapping(model, read) {
   const heightRatio = (destShoulder.y - destHip.y) / (shoulder.y - hip.y);
   const torso = translate(new Vector3(0, destHip.y, 0))
     .multiply(new Matrix4().makeScale(1, heightRatio, 1)).multiply(translate(hip.clone().negate()));
-  assign(rig.body, torso, ['Pelvis']);
+  // Some scans carry an unused root helper; it follows the pelvis.
+  assign(rig.body, torso, ['Pelvis', 'neutral_bone']);
   assign(rig.spine, torso, ['Spine', 'Spine1']);
   assign(rig.upper, torso, ['Spine2', 'Neck', 'L Clavicle', 'R Clavicle']);
   assign(rig.head, torso, names.filter(n => n === 'Head' || /^[LRM][A-Z]/.test(n)));
