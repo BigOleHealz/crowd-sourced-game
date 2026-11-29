@@ -7,11 +7,17 @@ const {breachTower}=await import('../public/tower-damage.js');
 const {breachEstate}=await import('../public/estate-damage.js');
 const {damageActor,newLife}=await import('../public/rivals.js');
 
-for(const kind of ['tower','casa','mare']){
+for(const kind of ['tower','cave','casa','mare']){
   const world=newExpedition(),doors=world.doors;
   if(kind==='tower'){
     const b=MAP.buildings[0];
     for(let i=0;i<16;i++)breachTower([b],doors,{x:b.x+b.w*((i%4+.5)/4-.5),y:2,z:b.z+b.d*((Math.floor(i/4)+.5)/4-.5)});
+    // Earlier quarters caved in on the way; this case follows the tower fall.
+    doors.structureFalls=doors.structureFalls.filter(e=>e.tower!=null);
+  }else if(kind==='cave'){
+    const b=MAP.buildings[0];
+    for(const i of [0,1,4,5])breachTower([b],doors,{x:b.x+b.w*((i%4+.5)/4-.5),y:2,z:b.z+b.d*((Math.floor(i/4)+.5)/4-.5)});
+    assert.equal(doors.structureFalls.length,1);assert(!doors.collapsedTowers,'one quarter does not drop the tower');
   }else{
     const [a,b,z]=kind==='casa'?[-38.4,-36.1,-384.34]:[11.5,14,-451];
     for(const x of [a,b])assert(breachEstate(doors,{x,y:2.12,z}));

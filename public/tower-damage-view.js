@@ -1,6 +1,6 @@
 import {towerRubbleView} from './tower-rubble-view.js';
 import * as THREE from 'three';
-import {bandHeight,towerBase,towerCellBounds,towerStride,baysAcross,baysPerFloor} from './tower-damage.js';
+import {bandHeight,towerBase,towerCellBounds,towerStride,baysAcross,baysPerFloor,towerVoids} from './tower-damage.js';
 import {interiorPlans} from './building-interiors.js';
 
 export function towerDamageView(scene,buildings,meshes,renderer) {
@@ -29,20 +29,22 @@ export function towerDamageView(scene,buildings,meshes,renderer) {
   const edges=new THREE.Color(0x958778);
   scene.add(cuts);
   let lastDoors, lastCount, lastRuins, installed=false, previous='|';
-  function bind(mat) {
+  // Mask texels: 0 intact, 128 a blown-out bay (shell removed, rooms remain),
+  // 255 a caved-in or fallen bay (rooms and furnishings removed too).
+  function bind(mat,interior=false) {
     if(seen.has(mat))return;
     seen.add(mat);
-    const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey();
-    mat.customProgramCacheKey=()=>key+'-tower-damage';
+    const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey(),level=interior?'.75':'.25',name=interior?'towerVoids':'towerMask';
+    mat.customProgramCacheKey=()=>key+(interior?'-tower-voids':'-tower-damage');
     mat.onBeforeCompile=function(s,r){
       compile.call(this,s,r);
-      s.uniforms.towerMask={value:mask};
+      s.uniforms[name]={value:mask};
       s.vertexShader='varying vec3 towerPoint;\n'+s.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\n vec4 tp=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n tp=instanceMatrix*tp;\n#endif\n towerPoint=(modelMatrix*tp).xyz;');
-      s.fragmentShader='varying vec3 towerPoint; uniform highp sampler3D towerMask;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',
+      s.fragmentShader=`varying vec3 towerPoint; uniform highp sampler3D ${name};\n`+s.fragmentShader.replace('#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
         ivec3 cell=ivec3(floor(vec3(towerPoint.x-float(${west}),towerPoint.z-float(${north}),(towerPoint.y-${towerBase})/${bandHeight}.0)));
-        if(all(greaterThanEqual(cell,ivec3(0))) && all(lessThan(cell,textureSize(towerMask,0))) && texelFetch(towerMask,cell,0).r>.5) discard;`);
+        if(all(greaterThanEqual(cell,ivec3(0))) && all(lessThan(cell,textureSize(${name},0))) && texelFetch(${name},cell,0).r>${level}) discard;`);
     };
     mat.needsUpdate=true;
   }
@@ -85,10 +87,14 @@ export function towerDamageView(scene,buildings,meshes,renderer) {
         for(const mat of [].concat(obj.material))bind(mat);
         if(obj.castShadow)obj.customDepthMaterial=depthMat;
       });
+      // Rooms stay visible through a blast opening but go with a cave-in.
+      for(const root of meshes)root.traverse(obj=>{
+        if(obj.isMesh && obj.userData.breachInterior)for(const mat of [].concat(obj.material))bind(mat,true);
+      });
       installed=true;
     }
     data.fill(0);cuts.count=0;
-    const lost=new Set(ids);
+    const lost=new Set(ids),voids=towerVoids(towers,doors);
     for(const tower of collapsed){
       const b=towerById.get(tower);
       if(!b)continue;
@@ -101,10 +107,10 @@ export function towerDamageView(scene,buildings,meshes,renderer) {
       const b=towerById.get(Math.floor(id/towerStride));
       if(!b)continue;
       const {x0,x1,y0,y1,z0,z1}=towerCellBounds(b,id);
-      const row=Math.floor(id%towerStride/baysPerFloor);
+      const row=Math.floor(id%towerStride/baysPerFloor),value=voids.has(id)?255:128;
       for(let z=Math.floor(z0);z<Math.ceil(z1);z++){
         const start=(row*depth+z-north)*width-west;
-        data.fill(255,start+Math.floor(x0),start+Math.ceil(x1));
+        for(let i=start+Math.floor(x0);i<start+Math.ceil(x1);i++)data[i]=Math.max(data[i],value);
       }
       // The surviving bays expose concrete cross-walls and fractured floor edges.
       const col=id%baysAcross,line=Math.floor(id%baysPerFloor/baysAcross);
