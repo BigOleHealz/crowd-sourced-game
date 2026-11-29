@@ -20,9 +20,10 @@ export function vaultWing(group,Batch){
   for(const u of [-2.4,2.4])box(0xd6b54a,u,vaultFloor+.013,9.2,.09,.004,2.1);
   box(brass,0,3.2,vaultFrontV-.27,1.6,.26,.03);
   box(darkSteel,0,3.2,vaultFrontV-.285,1.5,.19,.01);
-  // Door frame: a thick steel ring set into the armoured wall.
   const frameZ=vaultFrontV-.25;
-  fixtures.add(cylinder,darkSteel,0,vaultFloor+1.0,frameZ-.005,1.06,.06,1.06,Math.PI/2);
+  // Steel jambs line the opening behind the round door.
+  for(const u of [-.82,.82])box(darkSteel,u,vaultFloor+1.0,frameZ+.25,.05,2.0,.5);
+  box(darkSteel,0,vaultFloor+2.0,frameZ+.25,1.7,.05,.5);
   // Safe-deposit walls: rows of numbered brass doors on three sides.
   for(const side of [-1,1]){
     const face=side*(vaultHalf-.42);
@@ -65,8 +66,8 @@ export function vaultWing(group,Batch){
   beacons.mesh(group,beaconMaterial,false);
 
   // Vault door on a hinge at its east edge, swinging into the antechamber.
-  const hinge=new THREE.Group();hinge.position.set(.86,vaultFloor+1.0,frameZ);group.add(hinge);
-  const leaf=new Batch(),leafAdd=(g,c,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0)=>leaf.add(g,c,x-.86,y,z,sx,sy,sz,rx,ry,rz);
+  const hinge=new THREE.Group();hinge.position.set(.98,vaultFloor+1.0,frameZ);group.add(hinge);
+  const leaf=new Batch(),leafAdd=(g,c,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0)=>leaf.add(g,c,x-.98,y,z,sx,sy,sz,rx,ry,rz);
   leafAdd(cylinder,steel,0,0,.2,.98,.42,.98,Math.PI/2);
   leafAdd(cylinder,0x9ea5aa,0,0,-.02,.84,.03,.84,Math.PI/2);
   for(let i=0;i<16;i++){
@@ -76,7 +77,7 @@ export function vaultWing(group,Batch){
   leafAdd(cylinder,brass,0,0,-.07,.13,.14,.13,Math.PI/2);
   for(let i=0;i<3;i++)leafAdd(cube,brass,0,0,-.13,.86,.045,.045,0,0,i*Math.PI/3);
   for(let i=0;i<6;i++){const a=i/6*Math.PI*2;leafAdd(stud,brass,Math.cos(a)*.43,Math.sin(a)*.43,-.13,.05,.08,.05,Math.PI/2);}
-  for(const y of [-.55,.55])leafAdd(cube,darkSteel,.86,y,.05,.16,.32,.3);
+  for(const y of [-.55,.55])leafAdd(cube,darkSteel,.98,y,.05,.12,.32,.3);
   const door=leaf.mesh(hinge,lambert(),false);door.name='Vault door';
 
   // Thermal drill clamped to the door face.
@@ -129,7 +130,7 @@ export function vaultWing(group,Batch){
     // Swing open over 3 s; a blown door kicks open fast.
     const blown=vault?.method==='charge';
     const swing=phase==='open'?ease(elapsed/(blown?.6:3.2)):0;
-    hinge.rotation.y=-(blown?1.95:1.62)*swing;
+    hinge.rotation.y=-(blown?2.05:1.78)*swing;
     hinge.rotation.z=blown?.05*swing:0;
     drill.visible=phase==='drilling' || phase==='jammed';
     if(phase==='drilling'){
