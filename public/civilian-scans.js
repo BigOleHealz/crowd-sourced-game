@@ -1,12 +1,27 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {civilianScanLooks} from './civilian-style.js';
 import {loadCharacterScan} from './player-scan.js';
+import {patrolProfile} from './patrol-uniform.js';
+import {CITY} from './world.js';
+
+// Rocketbox scans for people with a fixed role (see civilians/SOURCES.txt).
+export const policeScanModels={male:6,female:7};
+export const roleScanModels={'bank-elena':8,'bank-andre':9,'bank-marta':10,'rival-marisol':11,'rival-della':12};
+
+export function scanModelFor(state,city=CITY){
+  if(state.venue || (state.lostParts && Object.keys(state.lostParts).length))return;
+  if(state.officer){
+    if(!city || typeof state.id!=='string')return;
+    return patrolProfile(state.id).cut==='bun' ? policeScanModels.female : policeScanModels.male;
+  }
+  return civilianScanLooks[state.id]?.model ?? roleScanModels[state.id];
+}
 
 export function createCivilianScans(loader=new GLTFLoader()){
   const scans=new Map();
   return function nearbyCivilianScan(state){
-    const number=civilianScanLooks[state.id]?.model;
-    if(!number || state.officer || state.venue || (state.lostParts && Object.keys(state.lostParts).length))return;
+    const number=scanModelFor(state);
+    if(!number)return;
     if(!scans.has(number)){
       // A pending or unavailable scan keeps the existing dressed rig in the scene.
       scans.set(number,undefined);
