@@ -2,6 +2,7 @@ import {estateCollection} from './estate-collection.js';
 import {dressPalmaArchitecture} from './palma-architecture.js';
 import {casinoFloor} from './casino-floor-view.js';
 import {palmaLobby} from './palma-lobby-view.js';
+import {palmaPenthouse} from './palma-penthouse-view.js';
 import {paneBatch} from './pane-damage-view.js';
 import {frontageGlassMaterial} from './frontage-glass-material.js';
 import * as THREE from 'three';
@@ -423,11 +424,12 @@ export function resortExterior(scene,Batch,panorama){
   });
   const interiorMeshes=[],casino=casinoFloor({group,Batch,stoneMat,metalMat,litMat,glow,metal});
   const lobby=palmaLobby({group,Batch,stoneMat,metalMat,litMat});
+  const penthouse=palmaPenthouse({group,Batch,stoneMat,metalMat,litMat});
   let chaiseFallback,importedSeat,requestedSeat=false;
   for(const level of resortLevels){
     const furniture=new Batch();
     for(const p of level.parts){
-      if(casino.handles(p))continue;
+      if(casino.handles(p) || penthouse.handles(p))continue;
       if(level.n===21 && p.kind==='chaise'){
         const batch=new Batch();
         renderPart(p,batch);
@@ -483,7 +485,7 @@ export function resortExterior(scene,Batch,panorama){
       updateGlass(doors?.brokenPanes);lastGlassEvent=seq;hadBrokenPanes=damaged;
     }
     waterTime.value=(waterTime.value+dt)%8192;
-    tickFountain(dt,local);casino.update(dt,local);lobby.update(local);fallMat.uniforms.time.value=(fallMat.uniforms.time.value+dt)%1200;
+    tickFountain(dt,local);casino.update(dt,local);lobby.update(local);penthouse.update(local);fallMat.uniforms.time.value=(fallMat.uniforms.time.value+dt)%1200;
     const distance=Math.hypot(local.x+69,local.z-58);
     const topFloor=local.y>86 && local.y<101;
     const nearHall=local.x<-61 && local.x>-91 && local.z>31 && local.z<55 && local.y<10;
