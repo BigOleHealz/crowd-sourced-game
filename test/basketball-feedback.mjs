@@ -50,3 +50,18 @@ const signals=['swish','rim','backboard'].map(kind=>courtContactBuffer(context,k
 for(const samples of signals)assert(samples.every(Number.isFinite) && samples.some(s=>Math.abs(s)>.12));
 assert(new Set(signals.map(s=>s.length)).size===3);
 console.log('Both releases freeze their real meter, label all three timing ranges, and reproduce swish/rim/backboard once at their physical contacts.');
+
+{
+  // The final whistle reads out the winner, the score and the prize.
+  const ui=fakePanel(),hud=basketballHud(ui.panel);
+  const feet={id:1,x:court.x,y:court.y,z:court.z};
+  const game={players:[1,null],scores:[11,6],streaks:[0,0],turn:1,phase:'final',gameTo:11,
+    final:{winner:0,scores:[11,6],prize:40,serial:1}};
+  hud.update(game,feet,0,false);
+  assert.equal(ui.status.textContent,'You win 11–6 · +$40');
+  hud.update({...game,players:[null,1]},feet,0,false);
+  assert.equal(ui.status.textContent,'You lose 6–11 · Rematch soon');
+  hud.update({...game,phase:'held',final:null,scores:[10,4],turn:0,streaks:[2,0]},feet,0,false);
+  assert.match(ui.status.textContent,/^Game point · .* · One more to heat up$/);
+  console.log('The scoreboard announces game point, heat-up streaks and the final result.');
+}

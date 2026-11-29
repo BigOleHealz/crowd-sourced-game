@@ -92,6 +92,53 @@ function gameFixture() {
   assert.equal(game.state.players[0],null,'Walking away frees the slot');
 }
 
+{
+  // A human beats the NPC to 11, heating up on a streak and collecting the prize.
+  const {world,game,advance,player}=gameFixture();
+  const paid=[];
+  world.trading={award:(p,amount,tick,message)=>paid.push({id:p.id,amount,message})};
+  const a=player(1);
+  game.interact(a,'join');
+  const results=[];
+  for(let i=0;i<40 && !game.state.final;i++){
+    if(game.state.turn===0 && game.state.phase==='held'){
+      const ticks=Math.round(shotWindow(a.state).center/basketballChargeRate/dt);
+      advance(ticks,()=>game.input(a,{hoopShot:true}));
+      game.input(a,{hoopShot:false});
+      advance(70);
+      if(game.state.result?.side===0)results.push(game.state.result);
+    }else advance(30);
+  }
+  assert.equal(game.state.phase,'final','The game ends at 11');
+  assert.equal(game.state.final.winner,0);
+  assert(game.state.final.scores[0]>=11);
+  assert(results.some(r=>r.heated),'Three straight makes heat the shooter up');
+  assert(results.some(r=>r.bonus===1 && r.points===3),'A hot two-pointer earns a bonus point');
+  assert.deepEqual(paid.map(p=>[p.id,p.amount]),[[1,40]],'The winner is paid once');
+  advance(140);
+  assert.equal(game.state.final,null,'A rematch starts automatically');
+  assert.deepEqual(game.state.scores,[0,0]);
+  assert.equal(game.state.turn,1,'The loser takes the first possession');
+}
+
+{
+  // A player who walks onto a nearly finished NPC game is not paid for it.
+  const {world,game,advance,player}=gameFixture();
+  const paid=[];
+  world.trading={award:(p,amount)=>paid.push(amount)};
+  game.state.scores=[10,0];
+  const a=player(1);
+  game.interact(a,'join');
+  for(let i=0;i<20 && !game.state.final;i++){
+    if(game.state.turn===0 && game.state.phase==='held'){
+      advance(Math.round(shotWindow(a.state).center/basketballChargeRate/dt),()=>game.input(a,{hoopShot:true}));
+      game.input(a,{hoopShot:false});advance(70);
+    }else advance(30);
+  }
+  assert.equal(game.state.final?.prize,0);
+  assert.deepEqual(paid,[]);
+}
+
 console.log('Basketball possession, scoring and NPC pickup passed');
 
 const {hoop}=await import('../public/basketball-layout.js');

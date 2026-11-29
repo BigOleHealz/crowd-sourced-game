@@ -147,5 +147,10 @@ export function districtFireEffects(scene,puff,random){
     }
     sheets.finish();scars.finish();
   }
-  return {pulse,update,burningActor,pilot:point=>fx.pilot(point),finishActors(){actorSheets.finish();fx.finish(focus);},fx};
+  // A small licking flame that follows a hot-streak basketball.
+  function hotBall(point,local){
+    if(Math.hypot(point.x-local.x,point.z-local.z)>55)return;
+    fx.blaze(actorSheets,point.x,point.y-.08,point.z,{width:.3,height:.42,heat:1,smoke:0,sparks:1.8,light:.55});
+  }
+  return {pulse,update,burningActor,hotBall,pilot:point=>fx.pilot(point),finishActors(){actorSheets.finish();fx.finish(focus);},fx};
 }

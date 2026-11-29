@@ -1,5 +1,5 @@
 import {
-  basketballCourt as court,basketballTeams,basketballUse,basketballRadius as radius,
+  basketballCourt as court,basketballGameTo,basketballHotStreak,basketballTeams,basketballUse,basketballRadius as radius,
   basketballChargeRate as chargeRate,hoop,hoopHeading,longShotDistance,onBasketballCourt,shotWindow,inDunkRange,
 } from './public/basketball-layout.js';
 
@@ -8,6 +8,10 @@ import {dunkFrame,dunkRelease} from './public/basketball-dunk.js';
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const gravity=11.8;
+// A pickup game runs to 11. Three straight makes heat a shooter up for a bonus point.
+const gameTo=basketballGameTo,hotStreak=basketballHotStreak,finalSeconds=4.5;
+// A human who wins, having scored most of their own points, is paid. A human opponent pays more.
+export const basketballPrize={npc:40,human:60},prizeEffort=6;
 const npcSpots=[[-1.6,-1.3],[2.1,.6],[-2.9,2.6],[3.2,-1.6],[1,1.9],[-2.9,-.34]];
 
 function ballInHand(ball,feet,yaw) {
@@ -21,13 +25,32 @@ export function createBasketball(world,players) {
   }));
   const roster=courtRoster(npcs);
   const ball={x:court.x,y:court.y+radius,z:court.z,spin:0,serial:0};
-  const state={players:[null,null],scores:[0,0],turn:0,phase:'held',charge:0,npcs,ball,shot:null,result:null,contactId:0};
+  const state={players:[null,null],scores:[0,0],turn:0,phase:'held',charge:0,npcs,ball,shot:null,result:null,contactId:0,
+    gameTo,streaks:[0,0],final:null,games:0};
+  const earned=[0,0];
   let elapsed=0,attempt=0,holding=false,inputAge=0,inputDown=false,resolved=false,reachReady=1.15;
-  let vx=0,vy=0,vz=0,shotPoints=0;
+  let vx=0,vy=0,vz=0,shotPoints=0,clockTick=0;
   const active=side=>players.get(state.players[side]);
   const actor=side=>active(side)?.state??npcs[side];
 
+  function finish(){
+    const winner=state.scores[0]>=gameTo?0:1,loser=1-winner;
+    const human=players.get(state.players[winner]),rival=state.players[loser]!=null;
+    const prize=human && earned[winner]>=prizeEffort?basketballPrize[rival?'human':'npc']:0;
+    state.phase='final';state.charge=0;state.shot=null;elapsed=0;
+    delete state.reach;delete state.steal;
+    state.final={winner,scores:state.scores.slice(),prize,serial:++state.games};
+    Object.assign(ball,{x:court.x,y:court.y+radius,z:court.z});ball.serial++;
+    if(prize)world.trading?.award(human,prize,clockTick,'Won '+state.scores[winner]+'–'+state.scores[loser]+' at Harbor Key · +$'+prize);
+  }
+  function rematch(){
+    const loser=1-state.final.winner;
+    state.scores=[0,0];state.streaks=[0,0];earned[0]=earned[1]=0;
+    state.final=null;state.result=null;
+    possession(loser);
+  }
   function possession(side) {
+    if(state.scores.some(n=>n>=gameTo) && !state.final){finish();return;}
     state.turn=side;state.phase='held';state.shot=null;state.charge=0;
     elapsed=0;holding=false;inputDown=false;inputAge=0;reachReady=1.15;
     delete state.reach;delete state.steal;
@@ -40,14 +63,14 @@ export function createBasketball(world,players) {
   function interact(player,role) {
     const side=state.players.indexOf(player.id);
     if(role==='leave' && side>=0){
-      state.players[side]=null;roster.setActive(side,true);
+      state.players[side]=null;roster.setActive(side,true);earned[side]=0;
       if(state.phase==='held' && state.turn===side)possession(side);
       return;
     }
     if(role!=='join' || side>=0 || !basketballUse(world,player.state,player.id) ||
       !player.life.hp || player.life.fall || player.clubSince!=null)return;
     const slot=state.players.indexOf(null),first=state.players.every(id=>id==null);
-    state.players[slot]=player.id;roster.setActive(slot,false);
+    state.players[slot]=player.id;roster.setActive(slot,false);earned[slot]=0;
     // Incoming shots finish before switching to the walk-up player's turn.
     if(state.phase==='held' && (first || state.turn===slot))possession(slot);
   }
@@ -92,9 +115,14 @@ export function createBasketball(world,players) {
 
   function resolve(made) {
     resolved=true;
-    const points=made?shotPoints:0;
-    state.scores[state.turn]+=points;
-    state.result={serial:attempt,side:state.turn,points,timing:state.shot.timing};
+    const side=state.turn,hot=state.streaks[side]>=hotStreak;
+    const points=made?shotPoints+(hot?1:0):0;
+    state.streaks[side]=made?state.streaks[side]+1:0;
+    state.scores[side]+=points;earned[side]+=points;
+    state.result={serial:attempt,side,points,timing:state.shot.timing,streak:state.streaks[side]};
+    if(made && hot)state.result.bonus=1;
+    if(made && state.streaks[side]===hotStreak)state.result.heated=true;
+    if(!made && hot)state.result.cooled=true;
     if(state.shot.kind==='dunk')state.result.kind='dunk';
   }
 
@@ -186,17 +214,23 @@ export function createBasketball(world,players) {
     }else if(reach.age>.60)delete state.reach;
   }
 
-  function step(dt) {
+  function step(dt,tick=0) {
+    clockTick=tick;
     for(const [side,id] of state.players.entries()){
       if(id==null)continue;
       const player=players.get(id),feet=player?.state;
       if(!player?.life.hp || player.life.fall || player.clubSince!=null ||
         feet.parachute || feet.swimming || !onBasketballCourt(feet,2) || Math.abs(feet.y-court.y)>1.7){
-        state.players[side]=null;roster.setActive(side,true);
+        state.players[side]=null;roster.setActive(side,true);earned[side]=0;
         if(state.phase==='held' && state.turn===side)possession(side);
       }
     }
     elapsed+=dt;inputAge+=dt;
+    if(state.phase==='final'){
+      for(const side of [0,1])if(state.players[side]==null && !npcs[side].sidelined)moveNpc(side,dt);
+      if(elapsed>=finalSeconds)rematch();
+      return;
+    }
     const positioned=state.players.map((id,side)=>id==null && !npcs[side].sidelined && moveNpc(side,dt));
     if(state.phase==='flight'){delete state.reach;stepBall(dt);return;}
     const player=active(state.turn),feet=actor(state.turn);
