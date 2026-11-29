@@ -14,18 +14,25 @@ assert(j.pitch<pitch,'moving the cursor down lowers the nose');
 const held=j.pitch;
 stepJet(w,{jetPitch:0},1/30,players);
 assert.equal(j.pitch,held,'centering the cursor holds its attitude');
-Object.assign(j,{x:0,y:65,z:0,pitch:0,yaw:0,roll:0,speed:16});
-const startZ=j.z,dt=Math.PI/(2*1.6*30);
-for(let quarter=1;quarter<=4;quarter++){
-  for(let n=0;n<30;n++)stepJet(w,{jetPitch:1},dt,players);
-  assert(Math.abs(j.pitch-quarter*Math.PI/2)<1e-8);
-  const at={y:j.y,z:j.z};
-  stepJet(w,{jetPitch:0},1/30,players);
-  if(quarter===1){assert(j.y>at.y);assert(Math.abs(j.z-at.z)<1e-8);}
-  if(quarter===2)assert(j.z>at.z,'inverted flight reverses horizontal direction');
-  if(quarter===3){assert(j.y<at.y);assert(Math.abs(j.z-at.z)<1e-8);}
-}
-assert(Math.abs(j.y-65)<.01 && Math.abs(j.z-startZ)<.01 && !j.wrecked);
+// Energy: a climb trades speed for height and a dive buys it back.
+const flyFor=(state,cmd,ticks)=>{
+  Object.assign(j,{x:0,y:120,z:0,yaw:0,roll:0,power:1,sink:0},state);
+  for(let n=0;n<ticks;n++)stepJet(w,cmd,1/30,players);
+  return j;
+};
+assert(flyFor({speed:21,pitch:.6},{},30).speed<21,'a held climb bleeds airspeed');
+assert(flyFor({speed:16,pitch:-1.2,power:0},{},15).speed>16,'an idle dive gains airspeed');
+assert(Math.abs(flyFor({speed:17,pitch:0},{},300).speed-22)<.5,'full power settles at top level speed');
+assert.equal(flyFor({speed:20,pitch:0,power:.5},{throttle:0},5).power,.5,'the throttle lever holds when W/S are released');
+assert(flyFor({speed:20,pitch:0,power:.5},{throttle:-1},15).power<.5,'S pulls the throttle back');
+const pulled=flyFor({speed:21,pitch:0},{jetPitch:1},15).speed;
+assert(pulled<flyFor({speed:21,pitch:0},{},15).speed,'a hard pull costs more speed than level flight');
+// A stall drops the nose and costs height until airspeed recovers.
+const stall=flyFor({speed:11,pitch:.3,power:0},{},20);
+assert(stall.pitch<.3 && stall.y<120 && stall.sink>0,'a stalled jet drops its nose and sinks');
+const lowControl=flyFor({speed:8,pitch:0},{jetPitch:1},1).pitch,fullControl=flyFor({speed:20,pitch:0},{jetPitch:1},1).pitch;
+assert(lowControl<fullControl/2,'pitch authority fades below stall speed');
+assert(!j.wrecked);
 fireTurret(w,'jet',other,15);launchMissile(w,'jet',other,15);
 assert.equal(w.bullets.length+w.missiles.length,0);
 fireTurret(w,'jet',p,16);launchMissile(w,'jet',p,16);
@@ -43,4 +50,4 @@ leaveJet(j,p);assert.equal(p.state.parachute,'packed');
 damageJet(w,500,players);assert(j.wrecked);
 for(let n=0;n<182;n++)stepJet(w,null,1/30,players);
 assert(nearJet(w.jet,w.jet));assert.equal(w.jet.hp,500);
-console.log('PASS pilot-only independent forward weapons, takeoff, bailout and jet recovery');
+console.log('PASS pilot-only independent forward weapons, takeoff, energy, stall, bailout and jet recovery');
