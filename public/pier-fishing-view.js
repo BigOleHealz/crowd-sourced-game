@@ -46,6 +46,7 @@ export function pierFishingView(scene,waterY){
         const t=Math.min(1,Math.max(0,(tick-f.landed)/29));
         rig.catch.position.set(p.x+(f.x-p.x)*.50*(1-t)+.26,THREE.MathUtils.lerp(waterY,p.y+.14,t)+Math.sin(t*Math.PI)*1.18,p.z+(f.z-p.z)*.50*(1-t));
         rig.catch.rotation.set(0,t*2+.45,1.1*Math.sin(t*11));
+        rig.catch.scale.setScalar(f.scale??1);
         rig.rod.visible=rig.ring.visible=rig.float.visible=false;
         rig.linePoints.array.fill(0);rig.linePoints.needsUpdate=true;
         continue;
@@ -57,7 +58,7 @@ export function pierFishingView(scene,waterY){
       tip.set(handle.x+1.12*dx/len,handle.y+.53+Math.sin(elapsed*4)*.04+(1-cast)*.60,handle.z+1.12*dz/len);
       direction.subVectors(tip,handle);rig.rod.position.copy(handle).lerp(tip,.5);
       rig.rod.scale.y=direction.length();rig.rod.quaternion.setFromUnitVectors(up,direction.normalize());
-      const bite=f.phase==='bite',pullBack=1-.21*f.pulls;
+      const bite=f.phase==='bite',pullBack=1-.63*f.pulls/(f.need??3);
       const x=THREE.MathUtils.lerp(tip.x,p.x+dx*pullBack,cast),z=THREE.MathUtils.lerp(tip.z,p.z+dz*pullBack,cast);
       const y=THREE.MathUtils.lerp(tip.y,waterY+(bite?-.03:.07)+Math.sin(elapsed*(bite?16:3))*(bite?.12:.035),cast)+Math.sin(cast*Math.PI)*1.4;
       rig.float.position.set(x,y,z);
