@@ -3,7 +3,7 @@ import {homeById,houseAtPoint} from './residential-sites.js';
 import {ramHouse} from './residential-falls.js';
 import {shadeSpots,stations} from './beach-layout.js';
 import {beachHut} from './harbor-key-structures.js';
-import {beachClubFixtures,clubDeck,loungeDeck} from './beach-club.js';
+import {beachClubFixtures,clubDeck,clubStage} from './beach-club.js';
 import {dockHeight,marinaDecks} from './marina-docks.js';
 import {MAP} from './world.js';
 import {fellTree} from './tree-fall.js';
@@ -41,7 +41,7 @@ for(const [i,bench] of beachHut.benches.entries()){
 for(const fixture of beachClubFixtures)if(fixture.fireSite)
   sites.set(fixture.fireSite,{id:fixture.fireSite,x:fixture.x,z:fixture.z,kind:'timber',duration:150});
 const decks=[
-  ...[clubDeck,loungeDeck].map((r,i)=>({id:'club-deck-'+i,x:r.x,z:r.z,w:r.w,d:r.d,y:r.y})),
+  {id:'club-deck-0',x:clubStage.x,z:clubStage.z,w:clubStage.w,d:clubStage.d,y:clubDeck.y+clubStage.rise},
   {id:'hut-deck',x:beachHut.x,z:beachHut.z,w:beachHut.w,d:beachHut.d,y:beachHut.deckY},
   ...marinaDecks.map((r,i)=>({id:'marina-deck-'+i,x:(r.west+r.east)/2,z:(r.north+r.south)/2,
     w:r.east-r.west,d:r.south-r.north,y:null})),

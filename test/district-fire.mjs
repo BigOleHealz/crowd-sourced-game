@@ -98,19 +98,19 @@ if(!process.env.FIRE_TEST_MAP){
   assert.equal(burnableContact(cloth,{x:49,y:3.1,z:-160+clothRay.z*cloth.t}),undefined,
     'a cloth hit does not ignite the wooden frame');
   const pavilion=newExpedition();
-  const post=segmentContact(pavilion,{x:46.39,y:1.5,z:-209},{x:0,y:0,z:-5},[],new Map(),()=>{});
-  assert.equal(burnableContact(post,{x:46.39,y:1.5,z:-209-5*post.t}),'hut-post-0',
+  const post=segmentContact(pavilion,{x:42.89,y:1.5,z:-226.6},{x:0,y:0,z:-5},[],new Map(),()=>{});
+  assert.equal(burnableContact(post,{x:42.89,y:1.5,z:-226.6-5*post.t}),'hut-post-0',
     'a timber pavilion post is flammable');
   assert.equal(fireSite('hut-post-0').kind,'timber');
-  pavilion.throwables=[{id:2,shooter:1,team:1,x:46.39,y:1.7,z:-211.6,vx:0,vy:0,vz:-12,born:0}];
+  pavilion.throwables=[{id:2,shooter:1,team:1,x:42.89,y:1.7,z:-229.2,vx:0,vy:0,vz:-12,born:0}];
   advanceThrowables(pavilion,new Map(),[],1);
   assert.equal(pavilion.doors.fires?.['hut-post-0']?.stage,'burning',
     'Molotov ignites timber on a mixed-material pavilion');
-  const canopy=segmentContact(newExpedition(),{x:49,y:4,z:-206},{x:0,y:0,z:-8},[],new Map(),()=>{});
-  assert.equal(burnableContact(canopy,{x:49,y:4,z:-206-8*canopy.t}),undefined,
+  const canopy=segmentContact(newExpedition(),{x:45.5,y:4,z:-223.6},{x:0,y:0,z:-8},[],new Map(),()=>{});
+  assert.equal(burnableContact(canopy,{x:45.5,y:4,z:-223.6-8*canopy.t}),undefined,
     'the pavilion metal canopy has no wood fire site');
   for(const [label,from,ray] of [
-    ['club deck',{x:48,y:4,z:-204.55},{x:0,y:-5,z:0}],
+    ['club stage',{x:47.5,y:4,z:-216.25},{x:0,y:-5,z:0}],
     ['marina deck',{x:75,y:4,z:-433},{x:0,y:-5,z:0}],
   ]){
     const deckWorld=newExpedition(),hit=segmentContact(deckWorld,from,ray,[],new Map(),()=>{});

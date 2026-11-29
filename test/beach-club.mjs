@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {barMenu,beachClubAction,clubDeck,loungeSeats,pourTicks,glassTicks,updateBeachVisit,useBeachClub} from '../public/beach-club.js';
+import {barFront,barMenu,beachClubAction,beachClubFloor,clubDeck,clubPool,loungeSeats,pourTicks,glassTicks,updateBeachVisit,useBeachClub} from '../public/beach-club.js';
 import {beachClubCast} from '../public/beach-club-cast.js';
 import {beachClubLoop} from '../public/beach-club-music.js';
 
@@ -10,22 +10,24 @@ assert(landmarkGuide('Harbor Key Beach Club'));
 function guest(id,x,z){
   return {id,state:{x,z,y:groundHeight(x,z),grounded:true,vy:0},life:{hp:100}};
 }
-const a=guest(1,44.3,barMenu[0].z),b=guest(2,44.3,barMenu[1].z),players=new Map([[1,a],[2,b]]);
+const a=guest(1,barFront+.8,barMenu[0].z),b=guest(2,barFront+.8,barMenu[1].z),players=new Map([[1,a],[2,b]]);
 assert.equal(a.state.y,clubDeck.y);
-assert(buildingTopAt(43.35,-204.55,.1,2.5)>1.9);
+assert(buildingTopAt(42.6,-206,.1,2.5)>2,'the bar counter is solid');
+assert.equal(groundHeight(clubPool.x,clubPool.z),clubDeck.y-clubPool.depth,'the pool is a wading depth below the deck');
+assert(groundHeight(clubPool.x,clubPool.z-clubPool.d/2+.3)-groundHeight(clubPool.x,clubPool.z-clubPool.d/2-.3)>=-.3,'the pool treads are a walkable step');
 assert.equal(beachClubAction({...a.state,grounded:false}),null);
 useBeachClub(a,'punch',0,players);assert.equal(a.beachOrder,undefined);
 useBeachClub(a,'lime',0,players);useBeachClub(b,'punch',1,players);
 assert.deepEqual(a.beachOrder,{drink:'lime',tick:0});assert.equal(b.beachOrder.tick,pourTicks);
 assert(beachClubCast([a,b],5).some(p=>p.name==='Marisol' && p.pouring));
 updateBeachVisit(a,null,glassTicks);assert.equal(a.beachOrder,undefined);
-assert.equal(beachClubCast([],2).length,8);
+assert.equal(beachClubCast([],2).length,10);
 const dancers=beachClubCast([],0).filter(p=>p.beachRole==='dance');
 assert(dancers.length>=4 && dancers.every(p=>beachClubAction(p)==='dance'));
-a.state=guest(1,50,-204.5).state;
+a.state=guest(1,49,-213.5).state;
 useBeachClub(a,'dance',201,players);assert.equal(a.beachPose,'dance');
 updateBeachVisit(a,{x:1},202);assert.equal(a.beachPose,undefined);
-for(const player of [a,b])player.state=guest(player.id,loungeSeats[0].x+.88,loungeSeats[0].z).state;
+for(const player of [a,b])player.state=guest(player.id,loungeSeats[0].x-1.1,loungeSeats[0].z).state;
 useBeachClub(a,'seat0',300,players);useBeachClub(b,'seat0',300,players);
 assert.equal(a.beachPose,'seat0');assert.equal(b.beachPose,undefined);
 useBeachClub(a,'seat0',301,players);useBeachClub(b,'seat0',302,players);assert.equal(b.beachPose,'seat0');

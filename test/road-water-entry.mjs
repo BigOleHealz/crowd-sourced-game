@@ -26,9 +26,10 @@ function position(car,x,z){
 
 for(const kind of ['rover','supercar','tank','sedan']){
   const world=newExpedition();
-  const car=kind==='sedan'?parkedTrafficCar('squad-car','sedan',55,-218,Math.PI/2):world[kind];
+  const car=kind==='sedan'?parkedTrafficCar('squad-car','sedan',56,-226.5,Math.PI/2):world[kind];
   if(kind==='sedan')world.traffic=[car];
-  position(car,55,-218);
+  // Open sand south of the beach club, straight down to the water.
+  position(car,56,-226.5);
   const crew=new Map([[1,{id:1,inputs:[],life:{hp:100}}]]);
   if(kind==='rover'){car.gunner=2;crew.set(2,{id:2,inputs:[],life:{hp:100}});}
   let lastY=car.y;

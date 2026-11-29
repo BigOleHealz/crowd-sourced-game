@@ -19,7 +19,7 @@ export const destinations=CITY?new Map([
   ['Military Base · Helicopter',[militaryHelipads[0].x,militaryHelipads[0].z]],
   ['Military Base · Runway',[(militaryRunway.west+militaryRunway.east)/2,militaryRunway.south-12]],
   ['Military Base · Boat Dock',[militaryDock.pier.east-3,(militaryDock.pier.north+militaryDock.pier.south)/2]],
-  [fuelStop.name,[fuelStop.x,fuelStop.roadZ]],['Lantern Point Marina',[49,-377]],['East Quay Guest Docks',[66,-419]],['East Quay Jetty',[87,-408.7]],['Mangle Café',[0,14]],[bankSite.name,[bankSite.x,bankRoadZ]],['Club Lucero',[clubDoor.x+1.5,clubDoor.z]],['Hotel Maravela',[-16,-45]],['Harbor Key Beach',[32,-205]],['Harbor Key Beach Club',[44.4,-201.85]],['Harbor Key Market',[19.1,-205]],['Lantern Point Estates',[-49,-419]],
+  [fuelStop.name,[fuelStop.x,fuelStop.roadZ]],['Lantern Point Marina',[49,-377]],['East Quay Guest Docks',[66,-419]],['East Quay Jetty',[87,-408.7]],['Mangle Café',[0,14]],[bankSite.name,[bankSite.x,bankRoadZ]],['Club Lucero',[clubDoor.x+1.5,clubDoor.z]],['Hotel Maravela',[-16,-45]],['Harbor Key Beach',[32,-205]],['Harbor Key Beach Club',[40.6,-202]],['Harbor Key Market',[19.1,-205]],['Lantern Point Estates',[-49,-419]],
   [reefDiveSite.name,[reefDiveSite.x,reefDiveSite.z]],
   [skatePark.name,[39.35,-156.35]],
   [casinoName,[valet.x,valet.z]],
@@ -52,7 +52,7 @@ if(CITY){
   for(const x of outer)path(x===streetPlan.westStreet?[[x,harbor.crossing],[x,-230],[x,streetPlan.northStreet]]:[[x,harbor.crossing],[x,streetPlan.northStreet]]);
   path([[streetPlan.eastStreet,streetPlan.northStreet],[37,streetPlan.northStreet],[39,basketballCourt.z+2.7],destinations.get(basketballCourt.name)]);
   path([[streetPlan.eastStreet,harbor.crossing],[38.25,-199],[38.25,-156.35],destinations.get(skatePark.name)]);
-  path([[streetPlan.eastStreet,harbor.crossing],[38.8,-201.5],destinations.get('Harbor Key Beach Club')]);
+  path([[streetPlan.eastStreet,harbor.crossing],[38.6,-202],destinations.get('Harbor Key Beach Club')]);
   path([[0,-60],[0,harbor.crossing]]);path([[0,streetPlan.northStreet],[0,-370]]);
   for(const z of [-466,-419,-370])path([-49,0,49].map(x=>[x,z]));
   for(const x of [-49,0,49])path([-466,-419,...(x===49?[-377]:[]),-370].map(z=>[x,z]));
