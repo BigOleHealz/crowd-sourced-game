@@ -27,7 +27,8 @@ if(!process.env.FIRE_TEST_MAP){
   if(process.env.FIRE_TEST_MAP==='outpost'){
     place(2.24,4.95);cast(0,Math.PI,.05);
     assert.equal(w.doors.fires?.['trail-0']?.stage,'burning');
-    stepDistrictFires(w.doors,140);assert.equal(w.doors.posts['trail-0'],0);
+    stepDistrictFires(w.doors,299);assert.notEqual(w.doors.posts?.['trail-0'],0,'still burning at 9.9 s');
+    stepDistrictFires(w.doors,300);assert.equal(w.doors.posts['trail-0'],0,'burned down at 10 s');
     assert.equal(w.doors.fires['trail-0'].stage,'burned');
     const bridge=newExpedition(),from={x:0,y:4,z:0},ray={x:0,y:-5,z:0};
     const hit=segmentContact(bridge,from,ray,[],new Map(),()=>{});
@@ -61,19 +62,20 @@ if(!process.env.FIRE_TEST_MAP){
   assert.equal(f?.stage,'burning','projector meets the visible wood home');
   stepDistrictFires(w.doors,510+115);assert.equal(f.level,2);
   cast(630,0,.04);assert.equal(f.start,510);
-  stepDistrictFires(w.doors,510+329);assert(!w.doors.houseRuins);
+  stepDistrictFires(w.doors,510+299);assert(!w.doors.houseRuins);
   const credit=[],rules={damageProperty:(...args)=>credit.push(args)};
-  stepDistrictFires(w.doors,510+330,rules);assert.equal(w.doors.fires['harbor-0'].stage,'burned');
+  stepDistrictFires(w.doors,510+300,rules);assert.equal(w.doors.fires['harbor-0'].stage,'burned');
   assert.equal(w.doors.structureFalls.length,1);
-  stepDistrictFires(w.doors,1100,rules);assert.equal(w.doors.structureFalls.length,1);
-  assert.equal(credit.length,1);assert.equal(credit[0][0],p.team);assert.equal(credit[0][2],'house:harbor-0');
+  stepDistrictFires(w.doors,1100,rules);
+  assert.equal(credit[0][0],p.team);assert.equal(credit[0][2],'house:harbor-0');
+  assert.equal(credit[1]?.[2],'house:harbor-market-0','the neighbour it spread to burns down ten seconds after catching');
   const late=JSON.parse(JSON.stringify(w.doors)),house=fireSite('harbor-0');
   assert(late.houseRuins[house.id]);assert(!blocked(house.x,.85,house.z,w.hp,late));
   assert(solidTopAt(house.x,house.z,w.hp,0,Infinity,late)<1.12);
   place(-40,-171);cast(1110,0,.04);assert.equal(w.doors.fires['harbor-1']?.stage,'burning','stucco Harbor house now catches too');
   place(9.72,-186);cast(1120);assert(!w.doors.fires['sign-0'],'projector range');
   place(9.72,-192);cast(1130);
-  assert.equal(w.doors.fires['sign-0']?.stage,'burning');stepDistrictFires(w.doors,1270);
+  assert.equal(w.doors.fires['sign-0']?.stage,'burning');stepDistrictFires(w.doors,1430);
   assert(w.doors.beachWood['sign-0']);
   // The market hall caught from harbor-0; the stucco house now burns too.
   assert.deepEqual(Object.keys(w.doors.fires),['pelican-fuel','harbor-0','harbor-market-0','harbor-1','sign-0']);
@@ -86,7 +88,7 @@ if(!process.env.FIRE_TEST_MAP){
   p.weapon=5;p.fireReady=0;
   fire(shade,p,{aimYaw:0,aimPitch:0},0,players,[]);
   assert.equal(shade.doors.fires?.['parasol-0']?.stage,'burning','projector ignites the parasol post');
-  stepDistrictFires(shade.doors,165);
+  stepDistrictFires(shade.doors,300);
   assert(shade.doors.beachWood?.['parasol-0'],'burned parasol loses its collision and falls in the view');
   const capsule=newExpedition();
   capsule.throwables=[{id:1,shooter:1,team:1,x:49,y:1.7,z:-163.6,vx:0,vy:0,vz:-12,born:0}];
@@ -99,12 +101,12 @@ if(!process.env.FIRE_TEST_MAP){
     'a cloth hit does not ignite the wooden frame');
   const pavilion=newExpedition();
   const post=segmentContact(pavilion,{x:42.89,y:1.5,z:-226.6},{x:0,y:0,z:-5},[],new Map(),()=>{});
-  assert.equal(burnableContact(post,{x:42.89,y:1.5,z:-226.6-5*post.t}),'hut-post-0',
+  assert.equal(burnableContact(post,{x:42.89,y:1.5,z:-226.6-5*post.t}),'hut',
     'a timber pavilion post is flammable');
-  assert.equal(fireSite('hut-post-0').kind,'timber');
+  assert.equal(fireSite('hut').kind,'wood');
   pavilion.throwables=[{id:2,shooter:1,team:1,x:42.89,y:1.7,z:-229.2,vx:0,vy:0,vz:-12,born:0}];
   advanceThrowables(pavilion,new Map(),[],1);
-  assert.equal(pavilion.doors.fires?.['hut-post-0']?.stage,'burning',
+  assert.equal(pavilion.doors.fires?.hut?.stage,'burning',
     'Molotov ignites timber on a mixed-material pavilion');
   const canopy=segmentContact(newExpedition(),{x:45.5,y:4,z:-223.6},{x:0,y:0,z:-8},[],new Map(),()=>{});
   assert.equal(burnableContact(canopy,{x:45.5,y:4,z:-223.6-8*canopy.t}),undefined,
@@ -122,7 +124,7 @@ if(!process.env.FIRE_TEST_MAP){
   const treeAt={x:tree.x,y:2,z:tree.z+3-5*trunk.t};
   assert(hitFireSite(treeWorld.doors,burnableContact(trunk,treeAt),treeAt,3,true,1),
     'the palm trunk ignites on projectile contact');
-  stepDistrictFires(treeWorld.doors,243);
+  stepDistrictFires(treeWorld.doors,303);
   assert(treeWorld.doors.fallenTrees?.[tree.treeId],'sustained fire fells the palm');
   console.log('PASS drive-up forecourt, four direct hits to ignite, projector stages, single home collapse, late traversable rubble, wood sign and stone exclusion');
 }

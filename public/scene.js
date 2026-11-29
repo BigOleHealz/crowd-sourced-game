@@ -1640,7 +1640,7 @@ export function createScene(canvas) {
     updateMissiles(world.missiles ?? [],dt);
 
     drawCapsules(world.throwables,world.simTick,dt,local.id,view.sighted);
-    effects.fireView.update(world.doors,local,dt);
+    effects.fireView.update(world.doors,local,dt,world.simTick);
     effects.update(dt);
     effects.vehicleBlast.update(dt,world);
     contacts.begin(world,local);

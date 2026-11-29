@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {flameFx} from './flame-fx.js';
 import {burnScars} from './burn-scars.js';
+import {charRemains} from './char-remains.js';
 import {fireSite} from './district-fire.js';
 import {groundHeight} from './world.js';
 
@@ -8,6 +9,44 @@ import {groundHeight} from './world.js';
 // liquid stream, embers, scorch and the flicker light come from flameFx.
 export function districtFireEffects(scene,puff,random){
   const fx=flameFx(scene,{random,puff}),sheets=fx.tongues(36),actorSheets=fx.tongues(48),scars=burnScars(scene);
+  const remains=charRemains(scene),floors=new Map();
+  // Where the ash lies: the deck or pier top, else the ground under the site.
+  function floorOf(site){
+    let y=floors.get(site.id);
+    if(y===undefined){
+      y=site.y ?? groundHeight(site.x,site.z,site.kind==='timber'?2:1.5);
+      if(!Number.isFinite(y))y=groundHeight(site.x,site.z,3);
+      floors.set(site.id,y=Number.isFinite(y)?y:0);
+    }
+    return y;
+  }
+  // Collapsed houses already leave rubble; everything else leaves char.
+  function drawRemains(doors,local,tick){
+    const patches=[];
+    for(const id in doors.fires){
+      const f=doors.fires[id];
+      if(f.stage!=='burned')continue;
+      const site=fireSite(id);
+      if(!site || site.kind==='house' || site.kind==='station')continue;
+      const far=Math.hypot(local.x-site.x,local.z-site.z)-Math.max(site.w,site.d)/2;
+      if(far>140)continue;
+      const pad=site.kind==='timber'?0:site.kind==='tree'?1.3:.7;
+      patches.push({x:site.x,y:floorOf(site),z:site.z,w:site.w+pad,d:site.d+pad,far,
+        heat:remains.heat(tick,f.end),seed:(site.x*.37+site.z*.11)%1});
+    }
+    patches.sort((a,b)=>a.far-b.far);
+    remains.draw(patches);
+    // The closest fresh remains keep smouldering for a while.
+    let smoke=0;
+    for(const p of patches){
+      if(smoke>=4 || p.far>70)break;
+      if(p.heat<.25 || (sequence+smoke)%3)continue;
+      smoke++;
+      at.set(p.x+(random()-.5)*p.w*.6,p.y+.15,p.z+(random()-.5)*p.d*.6);
+      velocity.set((random()-.5)*.25,.55+random()*.4,(random()-.5)*.25);
+      puff(at,velocity.clone(),.3,1.1+p.heat*.6,1.6+random()*.8,0x3b3835,.38+p.heat*.2);
+    }
+  }
   const at=new THREE.Vector3(),velocity=new THREE.Vector3();
   let delay=0,sequence=0,focus=null,siteGlows=[];
   function pulse(shot){
@@ -41,14 +80,15 @@ export function districtFireEffects(scene,puff,random){
     if((sequence+actor.x*7|0)%2)puff(at,velocity.clone(),.22,.95,.9+random()*.4,0x34302c,.58);
     else puff(at,velocity.clone(),.14,.30,.30,0xff9a45,.75);
   }
-  function update(doors,local,dt){
+  function update(doors,local,dt,tick){
     focus=local;fx.update(dt);actorSheets.begin();
     actorDelay-=dt;emitActors=actorDelay<=0;
     if(emitActors)actorDelay=.12;
     for(const g of siteGlows)fx.glow(g.x,g.y,g.z,g.strength);
-    if(!doors?.fires){siteGlows=[];sheets.begin();sheets.finish();scars.begin();scars.finish();return;}
+    if(!doors?.fires){siteGlows=[];sheets.begin();sheets.finish();scars.begin();scars.finish();remains.draw([]);return;}
     delay-=dt;if(delay>0)return;
     delay=.12;sequence++;sheets.begin();scars.begin();siteGlows=[];
+    drawRemains(doors,local,tick);
     const active=Object.entries(doors.fires).filter(([,v])=>v.stage==='burning' && Math.hypot(local.x-v.x,local.z-v.z)<82)
       .sort(([,a],[,b])=>Math.hypot(local.x-a.x,local.z-a.z)-Math.hypot(local.x-b.x,local.z-b.z)).slice(0,3);
     for(const [id,f] of active){

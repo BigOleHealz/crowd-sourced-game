@@ -31,7 +31,7 @@ export function beachClubFloor(x,z){
 }
 export const atBeachClub=p=>p && beachClubFloor(p.x,p.z)!==undefined && Math.abs(p.y-clubDeck.y)<3;
 const supports=new Set(['post','shelf','pylon','portalPost']);
-const burnable=new Set(['pergola','post','stool','daybed','sofa','lightPost','table']);
+const burnable=new Set(['pergola','cabana','post','stool','daybed','sofa','lightPost','table']);
 // The club's palms are the game's own coconut palms (MAP.trees). Unlike street
 // palms, any vehicle striking one hard enough fells it (road-obstacle-damage.js).
 export const beachClubPalms=[[41.05,-200.95,6.6],[56.55,-200.95,7.3],[56.55,-219.9,6.9],[44.15,-220.15,7.1],
