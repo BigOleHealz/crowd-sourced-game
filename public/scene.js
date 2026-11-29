@@ -77,7 +77,7 @@ import {doorwayProximity} from './doorway-camera.js';
 import {galleryRoomAt,galleryEntryDepth} from './gallery-lobbies.js';
 import {roadLighting,skyDarkness} from './road-lighting.js';
 import {vehicleWreckBurst,vehicleCrushDust} from './vehicle-wreck-view.js';
-import {roadSplashView} from './road-splash-view.js';
+import {waterCrashView} from './water-crash-view.js';
 import {doorX,storefrontRoom} from './storefront-layout.js';
 import { applyLostParts, clearLostParts } from './character-hit-view.js';
 import {goreView} from './gore-view.js';
@@ -813,7 +813,7 @@ function fieldEffects(scene,gore,camera,detail=()=>'medium') {
   }
   const pickSurface=surfacePicker(scene);
   const plume=missileCloud(scene,rng);
-  const roadSplash=roadSplashView(scene,plume.puff,particle,rng);
+  const roadSplash=waterCrashView(scene,{puff:plume.puff,particle,random:rng,waterY:MAP.waterY});
   const fireView=districtFireEffects(scene,plume.puff,rng);
   const explosion=explosionFx({puff:plume.puff,particle,random:rng,fx:fireView.fx,detail});
   collapseFx.dust=explosion.dust;
@@ -939,7 +939,7 @@ const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lam
     particles.length=write;cloud.count=write;
     if(write) {cloud.instanceMatrix.needsUpdate=true;cloud.instanceColor.needsUpdate=true;}
   }
-  return {shot,burst,wreck,glassBurst,swordCut,update,fireView,explosion,vehicleBlast,yachtExhaust,trail:plume.trail};
+  return {shot,burst,wreck,glassBurst,swordCut,update,fireView,explosion,vehicleBlast,yachtExhaust,trail:plume.trail,waterCrash:roadSplash.watch};
 }
 
 const coats=[0xc96937,0x427382,0xb9544a,0x80739c,0xb38649,0x5c825e];
@@ -1579,6 +1579,7 @@ export function createScene(canvas) {
     resize();
     const heli=world?.heli ?? parked;
     for(const kind of helicopterKinds)if(world[kind])effects.wreck(world[kind],dt);
+    effects.waterCrash(world,dt,local);
     lighting.frame(world,local);
     displayedWorld = world;
     displayedPlayers = remotes;
