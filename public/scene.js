@@ -117,6 +117,7 @@ import {onBasketballCourt} from './basketball-layout.js';
 import { aircraftWreck } from './aircraft-wreck.js';
 import { flightRounds } from './round-view.js';
 import { missileCloud } from './missile-cloud.js';
+import { explosionFx } from './explosion-fx.js';
 import { surfacePicker } from './surface-hits.js';
 import { buildStacks, buildOutpost, meadow } from './outpost.js';
 import { CITY, MAP, BREAKABLES, HELIPAD, waterBlend, waterSurfaceAt, stanceDrop, stanceMuzzleHeight, terrainHeight, sceneryHeight, groundHeight, buildingTopAt } from './world.js';
@@ -782,18 +783,24 @@ function fieldHelicopter(scene,material,shadowMap,panorama) {
 
 // The pool bounds effect draw calls during sustained multiplayer use. Each
 // instance represents a short pulse trail, a bloom ring, or a fading shard.
-function fieldEffects(scene,gore) {
-  const capacity=180, particles=[];
+function fieldEffects(scene,gore,camera,detail=()=>'medium') {
+  const capacity=260, particles=[];
   const geometry=new THREE.IcosahedronGeometry(1,0);
   const material=new THREE.MeshBasicMaterial({color:0xffffff});
   const cloud=new THREE.InstancedMesh(geometry,material,capacity);
   cloud.instanceMatrix.setUsage(THREE.DynamicDrawUsage); cloud.frustumCulled=false;
   cloud.count=0; scene.add(cloud);
-  const dummy=new THREE.Object3D(), shade=new THREE.Color();
+  const dummy=new THREE.Object3D(), shade=new THREE.Color(), spinStep=new THREE.Quaternion();
   const rng=random(84927);
-  function particle(pos,vel,scale,tint,life) {
+  // opts: gravity (m/s²), settleY (rest height), bounce (restitution), spin (rad/s tumble).
+  function particle(pos,vel,scale,tint,life,opts) {
     if(particles.length>=capacity) particles.shift();
-    particles.push({pos,vel,scale,tint,life,remaining:life});
+    const p={pos,vel,scale,tint,life,remaining:life};
+    if(opts){
+      p.gravity=opts.gravity;p.settleY=opts.settleY;p.bounce=opts.bounce;
+      if(opts.spin){p.spin=opts.spin;p.axis=new THREE.Vector3(rng()-.5,rng()-.5,rng()-.5).normalize();p.rotation=new THREE.Quaternion();}
+    }
+    particles.push(p);
   }
   function burst(x,y,z) {
     for(let i=0;i<18;i++) {
@@ -806,6 +813,7 @@ function fieldEffects(scene,gore) {
   const plume=missileCloud(scene,rng);
   const roadSplash=roadSplashView(scene,plume.puff,particle,rng);
   const fireView=districtFireEffects(scene,plume.puff,rng);
+  const explosion=explosionFx({puff:plume.puff,particle,random:rng,fx:fireView.fx,detail});
   const wreck=aircraftWreck(scene,plume.puff,particle,rng);
   let nextHullPuff=0;
   function yachtExhaust(yacht,dt) {
@@ -858,7 +866,11 @@ const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lam
       return;
     }
     if(s.weapon==='roadSplash'){roadSplash.enter(s);return;}
-    if(s.weapon==='vehicleWreck'){vehicleWreckBurst(s,plume.puff,particle,rng);return;}
+    if(s.weapon==='vehicleWreck'){
+      const water=s.surface==='water',at=new THREE.Vector3().copy(s.to);
+      explosion.blast(at,{scale:1.3,surface:'metal',water,ground:water?MAP.waterY:groundHeight(at.x,at.z,at.y+.5,world?.doors),camera});
+      vehicleWreckBurst(s,plume.puff,particle,rng);return;
+    }
     if(s.weapon==='vehicleCrush'){vehicleCrushDust(s,plume.puff,rng);return;}
     if(s.weapon==='launch') return;
     if(s.weapon==='muzzle'){
@@ -889,16 +901,15 @@ const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lam
     if(s.weapon==='missile'){
       const normal=contact?.normal ?? new THREE.Vector3().subVectors(a,b).normalize();
       if(!normal.lengthSq())normal.copy(up);
-      plume.impact(b,normal,contact?.surface);
-      for(let i=0;i<9;i++){
-        const v=new THREE.Vector3(rng()-.5,rng(),rng()-.5).addScaledVector(normal,.45).multiplyScalar(2+rng()*3);
-        particle(b.clone(),v,new THREE.Vector3(.032,.055,.029),i%2?0x776b59:0x585650,.27+rng()*.3);
-      }
+      const water=b.y<=MAP.waterY+.3;
+      explosion.blast(b,{normal,surface:contact?.surface,water,camera,
+        ground:water?MAP.waterY:Math.min(b.y,groundHeight(b.x,b.z,b.y+.5,world?.doors))});
       return;
     }
     if(contact) chips(contact);
   }
   function update(dt) {
+    explosion.update(dt);
     plume.update(dt);
     roadSplash.update(dt);
     let write=0;
@@ -907,8 +918,12 @@ const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lam
       if(p.remaining<=0) continue;
       p.pos.addScaledVector(p.vel,dt);
       if(p.settleY!==undefined && p.pos.y<=p.settleY){
-        p.pos.y=p.settleY;p.vel.set(0,0,0);
-      }else if(p.vel.lengthSq())p.vel.y-=dt*5.8;
+        p.pos.y=p.settleY;
+        if(p.bounce && p.vel.y<-1.6){
+          p.vel.set(p.vel.x*.45,-p.vel.y*p.bounce,p.vel.z*.45);p.spin*=.5;
+        }else{p.vel.set(0,0,0);p.spin=0;}
+      }else if(p.vel.lengthSq())p.vel.y-=dt*(p.gravity??5.8);
+      if(p.spin)p.rotation.multiply(spinStep.setFromAxisAngle(p.axis,p.spin*dt));
       dummy.position.copy(p.pos);dummy.scale.copy(p.scale).multiplyScalar(Math.min(1,p.remaining/.13));
       if(p.rotation) dummy.quaternion.copy(p.rotation); else dummy.quaternion.identity();
       dummy.updateMatrix();cloud.setMatrixAt(write,dummy.matrix);
@@ -918,7 +933,7 @@ const chainMetal=new Set(['rover','rover2','rover3','supercar','tank','jet','lam
     particles.length=write;cloud.count=write;
     if(write) {cloud.instanceMatrix.needsUpdate=true;cloud.instanceColor.needsUpdate=true;}
   }
-  return {shot,burst,wreck,glassBurst,swordCut,update,fireView,yachtExhaust,trail:plume.trail};
+  return {shot,burst,wreck,glassBurst,swordCut,update,fireView,explosion,yachtExhaust,trail:plume.trail};
 }
 
 const coats=[0xc96937,0x427382,0xb9544a,0x80739c,0xb38649,0x5c825e];
@@ -1370,7 +1385,7 @@ export function createScene(canvas) {
   sightModels[2]=scopedEyepiece(camera,Batch);
   const avatars=new Map();
   const gore=goreView(scene,{random:random(51823),avatars});
-  const effects=fieldEffects(scene,gore);
+  const effects=fieldEffects(scene,gore,camera,()=>graphicsTier);
   const showSwordContacts=arcadeSwordContacts(scene,effects.swordCut);
   const updateMissiles=missileView(scene,Batch,effects.trail);
   const parked={...HELIPAD,y:groundHeight(HELIPAD.x,HELIPAD.z),yaw:0,pilot:null,grounded:true};
@@ -1967,6 +1982,7 @@ export function createScene(canvas) {
     updateRounds(world.bullets,visibleMuzzle,localActorId);
     gore.update(dt,camera,world);
     const drawStart=profileFrames?performance.now():0;
+    const shaken=effects.explosion.shakeCamera(camera);
     if((localDefeat || exploring) && camera.position.y<cameraWater){
       if(!diveBackdrop){
         diveBackdrop=new THREE.Mesh(new THREE.SphereGeometry(12,24,12),new THREE.ShaderMaterial({
@@ -1991,6 +2007,7 @@ export function createScene(canvas) {
       renderer.render(scene,camera);
       scene.fog=airFog;camera.far=far;camera.updateProjectionMatrix();diveBackdrop.visible=false;
     }else renderer.render(scene,camera);
+    effects.explosion.unshake(camera,shaken);
     const localMesh=profileFrames?avatars.get(local.id)?.root.position:null;
     if(profileFrames)return {mesh:localMesh?{x:localMesh.x,y:localMesh.y,z:localMesh.z}:null,updateMs:drawStart-updateStart,drawMs:performance.now()-drawStart,camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z},drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles};
   }
