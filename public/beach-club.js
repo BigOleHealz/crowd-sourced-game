@@ -27,8 +27,18 @@ export const beachClubFixtures=[
   ...loungeSeats.map(s=>({...s,kind:'chair',w:.83,d:.76,h:.43})),
 ].map((fixture,i)=>({
   ...fixture,
+  // A vehicle strike knocks each fixture over (road-obstacle-damage.js).
+  woodId:'club-'+i,
   ...(['awning','cabana','speaker'].includes(fixture.kind)?{woodMaterial:false}:{fireSite:'club-wood-'+i}),
 }));
+// The awning and cabana roofs stand on their posts. Losing two brings the roof down.
+const canopies=beachClubFixtures.filter(p=>p.kind==='awning' || p.kind==='cabana').map(roof=>({roof,
+  posts:beachClubFixtures.filter(p=>p.kind==='post' && Math.abs(p.x-roof.x)<roof.w/2+.4 && Math.abs(p.z-roof.z)<roof.d/2+.4)}));
+export function settleBeachClub(doors,heading){
+  const down=doors.beachWood??{};
+  for(const {roof,posts} of canopies)
+    if(!down[roof.woodId] && posts.filter(p=>down[p.woodId]).length>=2)(doors.beachWood??={})[roof.woodId]=heading;
+}
 export function beachClubAction(p){
   if(!p?.grounded || p.swimming || p.ride || p.climb || p.dive || p.parachute || p.liftTravel || p.stance || Math.abs(p.y-clubDeck.y)>.35)return null;
   if(p.x>43.68 && p.x<45.02){

@@ -11,7 +11,7 @@ export function towerDamageView(scene,buildings,meshes,renderer) {
   // cross-walls and slab edges on the 4 m damage grid would box the bay in and
   // draw floors where the real storeys are not, so they are kept only for
   // towers without an interior plan.
-  const furnished=new Set(interiorPlans.filter(p=>p.levels.length && p.b.towerId!=null).map(p=>p.b.towerId));
+  const furnished=new Map(interiorPlans.filter(p=>p.levels.length && p.b.towerId!=null).map(p=>[p.b.towerId,p]));
   const west=Math.floor(Math.min(...towers.map(b=>b.x-b.w/2-2)));
   const north=Math.floor(Math.min(...towers.map(b=>b.z-b.d/2-2)));
   const width=Math.ceil(Math.max(...towers.map(b=>b.x+b.w/2+2)))-west;
@@ -48,9 +48,67 @@ export function towerDamageView(scene,buildings,meshes,renderer) {
     };
     mat.needsUpdate=true;
   }
-  function block(mat,x,y,z,w,h,d) {
-    transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.updateMatrix();
+  function block(mat,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
+    if(cuts.count>=cuts.instanceMatrix.count)return;
+    transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(rx,ry,rz);transform.updateMatrix();
     cuts.setMatrixAt(cuts.count,transform.matrix);cuts.setColorAt(cuts.count++,mat);
+    transform.rotation.set(0,0,0);
+  }
+  // A blown-out bay is gutted, not empty: each real storey inside it gets a
+  // fixed scatter of concrete rubble, a fallen ceiling panel, overturned
+  // furniture and a scorch mark, seeded by bay and storey so it stays put.
+  const tones=[0x8d867b,0xa49c8e,0x6f6a62,0xb7ad9c].map(c=>new THREE.Color(c));
+  const plaster=new THREE.Color(0xd8cdb9),soot=new THREE.Color(0x6b5e52),char=new THREE.Color(0x2f2b27),timber=new THREE.Color(0x76583c),cloth=new THREE.Color(0x5f6d6b),steel=new THREE.Color(0x3b3632);
+  function gut(p,id,left,right,front,back,y0,y1){
+    const well=p.stair??p.shaft;
+    for(const l of p.levels){
+      if(l.y<y0-.6 || l.y>=y1-.6)continue;
+      let seed=(id*7919+l.n*104729)>>>0;
+      const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+      const w=right-left,d=back-front,y=l.y;
+      const spot=(margin=.35)=>{
+        for(let i=0;i<4;i++){
+          const x=left+margin+rand()*Math.max(0,w-2*margin),z=front+margin+rand()*Math.max(0,d-2*margin);
+          if(!well || Math.abs(x-well.x)>well.hole+.3 || Math.abs(z-well.z)>well.hole+.3)return [x,z];
+        }
+        return null;
+      };
+      let at=spot(.8);
+      if(at)block(char,at[0],y+.012,at[1],1.6+rand()*1.2,.012,1.4+rand()*1.0,0,rand()*3,0);
+      for(let i=0;i<6;i++){
+        at=spot();if(!at)continue;
+        const size=.22+.55*rand();
+        block(tones[Math.floor(rand()*tones.length)],at[0],y+size*.28,at[1],size*1.35,size*.55,size,(rand()-.5)*.7,rand()*3,(rand()-.5)*.7);
+      }
+      at=spot(.7);
+      if(at)block(tones[1],at[0],y+.42,at[1],1.7,.13,1.15,0,rand()*3,.42+.2*rand());
+      // Seen from the street the ceiling fills the opening: char it, bare the
+      // beams and let torn ceiling panels hang.
+      const top=y+l.height;
+      at=spot(.6);
+      if(at)block(soot,at[0],top-.16,at[1],1.3+rand()*.9,.015,1.1+rand()*.8,0,rand()*3,0);
+      for(let i=0;i<2;i++){
+        const u=(i+.3+.4*rand())/2;
+        if(w>=d)block(tones[2],left+u*w,top-.27,(front+back)/2,.18,.22,d*.85,0,0,(rand()-.5)*.06);
+        else block(tones[2],(left+right)/2,top-.27,front+u*d,w*.85,.22,.18,(rand()-.5)*.06,0,0);
+      }
+      for(let i=0;i<2;i++){
+        at=spot(.6);
+        if(at)block(plaster,at[0],top-.55,at[1],1.3,.035,.95,.65+.35*rand(),rand()*3,.2);
+      }
+      at=spot(.6);
+      if(at){
+        const yaw=rand()*3;
+        block(timber,at[0],y+.37,at[1],1.15,.06,.72,0,yaw,1.25);
+        block(cloth,at[0]+.55*Math.cos(yaw),y+.17,at[1]-.55*Math.sin(yaw),.85,.32,.55,.25,yaw,0);
+      }
+      // Bent reinforcing bars stick out of the torn slab edge.
+      for(let i=0;i<3;i++){
+        const u=rand();
+        const x=w>=d?left+u*w:(rand()<.5?left:right),z=w>=d?(rand()<.5?front:back):front+u*d;
+        block(steel,x,y-.02,z,.025,.025,.7,(rand()-.5)*.5,w>=d?0:Math.PI/2,(rand()-.5)*.5);
+      }
+    }
   }
   const rubble=new THREE.InstancedMesh(cuts.geometry,new THREE.MeshLambertMaterial({color:0x887d6e}),64);
   rubble.count=0;rubble.frustumCulled=false;scene.add(rubble);
@@ -129,7 +187,8 @@ export function towerDamageView(scene,buildings,meshes,renderer) {
         }
         particles=particles.slice(-64);
       }
-      if(furnished.has(b.towerId))continue;
+      const plan=furnished.get(b.towerId);
+      if(plan){if(!voids.has(id))gut(plan,id,left,right,front,back,y0,Math.min(y1,b.base+b.eave));continue;}
       if(col>0 && !lost.has(id-1))block(concrete,left,y0+h/2,z,.12,h,d);
       if(col<baysAcross-1 && !lost.has(id+1))block(concrete,right,y0+h/2,z,.12,h,d);
       if(line>0 && !lost.has(id-baysAcross))block(concrete,x,y0+h/2,front,w,h,.12);

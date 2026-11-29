@@ -696,6 +696,8 @@ export function advanceMissiles(world,players,npcs,tick) {
       const breach=breachHarborHouse(world.doors,hit.to,direction);
       if(breach)for(const id of breach.cells)
         world.rules?.damageProperty(scoreAtLaunch.get(m)?.team,hit.to,'wall:'+id,'Wall section',5_000);
+      // The blast sets a struck Harbor building alight.
+      if(breach && !breach.collapsed)hitFireSite(world.doors,breach.home,hit.to,tick,true,scoreAtLaunch.get(m)?.team);
     }
     if(CITY && (hit.blocked || hit.hitKind==='glass') && breachEstate(world.doors,hit.to)){
       world.rules?.damageProperty(scoreAtLaunch.get(m)?.team,hit.to,'wall:'+world.doors.estateBreaches.at(-1),'Estate wall',250_000);
