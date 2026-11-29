@@ -1,4 +1,4 @@
-import {damageDirection} from './collapse-direction.js';
+import {damageDirection,damageBias} from './collapse-direction.js';
 export const towerBase=.7, bandHeight=4, baysAcross=4;
 export const baysPerFloor=baysAcross*baysAcross, towerStride=256;
 const overhang=1.55;
@@ -113,9 +113,16 @@ export function breachTower(buildings,doors,point) {
       // Direction follows the bays that were actually struck, not the voids.
       const fallen=new Set(doors.towerFallen);
       const mine=lost.filter(id=>Math.floor(id/towerStride)===b.towerId);
-      const direction=damageDirection(mine.filter(id=>!fallen.has(id)).map(cellOffset));
-      (doors.towerDirections??={})[b.towerId]=direction;
-      (doors.structureFalls??=[]).push({key:'tower-'+b.towerId,tower:b.towerId,age:0,missing:mine,direction});
+      const struck=mine.filter(id=>!fallen.has(id)),direction=damageDirection(struck.map(cellOffset));
+      // How one-sided the strikes were, ignoring storeys struck all the way
+      // round: one-sided damage topples the tower, even damage crushes it.
+      const rowCount=new Map();
+      for(const id of struck){const r=Math.floor(id%towerStride/baysPerFloor);rowCount.set(r,(rowCount.get(r)??0)+1);}
+      const lean=Math.round(100*damageBias(struck.filter(id=>rowCount.get(Math.floor(id%towerStride/baysPerFloor))<baysPerFloor)))/100;
+      // The lost bays are kept (as cell numbers) so a client arriving after
+      // the fall can rebuild the same collapse and the same debris field.
+      (doors.towerDirections??={})[b.towerId]={...direction,lost:mine.map(id=>id%towerStride),lean};
+      (doors.structureFalls??=[]).push({key:'tower-'+b.towerId,tower:b.towerId,age:0,missing:mine,direction,lean});
       (doors.collapsedTowers??=[]).push(b.towerId);
       doors.towerBreaches=lost.filter(id=>Math.floor(id/towerStride)!==b.towerId);
       for(const key of ['towerCaveIns','towerFallen'])if(doors[key]){

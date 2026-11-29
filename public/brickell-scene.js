@@ -13,6 +13,7 @@ import {furnishMarketStreet} from './harbor-market-view.js';
 import {residentialRuinView} from './residential-ruin-view.js';
 import {balconyBase,balconyPodium} from './balcony-surfaces.js';
 import {structuralCollapseView} from './structural-collapse-view.js';
+import {towerCollapseView} from './tower-collapse-view.js';
 import {towerDamageView} from './tower-damage-view.js';
 import {estateDamageView} from './estate-damage-view.js';
 import {addLanternBuildings} from './lantern-point-buildings.js';
@@ -227,6 +228,7 @@ export function cityStreets(scene,renderer,Batch,panorama) {
   citySolids.userData.impactSurface='street';
   const updateHomes=residentialRuinView(scene,[...estateMeshes,...harborMeshes,...podiumParts,...towerParts,citySolids],renderer);
   const updateFalls=structuralCollapseView(scene,MAP.buildings);
+  const updateCollapses=towerCollapseView(scene,MAP.buildings);
   const updateTowers=towerDamageView(scene,MAP.buildings,[citySolids,...podiumParts,...towerParts],renderer);
   box.dispose();
   const updateJunctions=junctionSignalView(scene,posts);
@@ -236,7 +238,7 @@ export function cityStreets(scene,renderer,Batch,panorama) {
   return (doors,dt,local,remotes,tick,bankVisual)=>{
     updateMilitaryFence(doors);
     updateFuelStop(doors);
-    updateDamage(doors,dt);updateTowers(doors,dt);updateHomes(doors,dt);updateFalls(doors,dt);
+    updateDamage(doors,dt);updateTowers(doors,dt);updateHomes(doors,dt);updateFalls(doors,dt);updateCollapses(doors,dt);
     updateHarborWindows(doors);updateApartments(doors);updateEstates(doors);updateCauseway(doors);updateLantern(doors);
     updateDoors(doors,dt);
     updateShopFurniture(scene,doors);
