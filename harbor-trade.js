@@ -162,5 +162,12 @@ export function harborTrade(world,notify){
   function award(player,amount,tick,message){
     player.wallet.cash+=amount;notify(player,tick,message);
   }
-  return {state,assign,step,request,award};
+  // Loose cash on the ground at a position, such as a dropped heist bag.
+  function spill({x,y,z},cash,tick){
+    const floor=groundHeight(x,z,y+.25,world.doors);
+    const drop={id:nextDrop++,x,y:Math.max(MAP.waterY,floor),z,cash};
+    if(state.drops.length===maxDrops)expiry.delete(state.drops.shift().id);
+    state.drops.push(drop);expiry.set(drop.id,tick+dropLifetime);state.revision++;
+  }
+  return {state,assign,step,request,award,spill,notify};
 }

@@ -237,19 +237,19 @@ dd { text-align: right; color: var(--accent); margin: 0; }
 #owner-caption:not([hidden]) {display:block;grid-column:1/-1;margin-top:4px;color:#fff5da;font-weight:600}
 #bank-receipt:not([hidden]) { display:block;margin-top:3px;color:#d2e7af;font-weight:650; }
 #bank-event:not([hidden]) {display:block;max-width:28ch;border-left:3px solid #ffac65;padding:3px 7px;margin-top:4px;background:#392b29;color:#ffdfb7;font-weight:650}
-#bank-dialog {width:min(24rem,calc(100vw - 30px));box-sizing:border-box;max-height:calc(100dvh - max(24px,env(safe-area-inset-top)) - env(safe-area-inset-bottom));overflow:auto;padding:20px 22px;color:#f4ecd9;background:#203832;border:1px solid #aba582;border-top:4px solid #c5a570;border-radius:7px;box-shadow:0 10px 36px #0b181980}
-#bank-dialog::backdrop {background:#09181164}
-#bank-dialog .bank-letterhead {margin:0 0 9px;color:#dfc69c;font:600 .8rem Georgia,serif;letter-spacing:.07em}
-#bank-dialog h2 {margin:0;font:600 1.5rem Georgia,serif}
-#bank-dialog small {display:block;font:500 .8rem system-ui;color:#d1dbd0;margin-top:2px}
-#bank-dialog p {line-height:1.4}
-#bank-dialog [data-police-info] {font-size:.88rem;border-top:1px solid #758377;padding-top:10px;margin-bottom:2px}
-#bank-dialog label:not([hidden]) {display:flex;align-items:center;gap:7px;min-height:44px;cursor:pointer}
-#bank-dialog input {width:18px;height:18px;accent-color:#d6b582}
+:is(#bank-dialog,#vault-dialog) {width:min(24rem,calc(100vw - 30px));box-sizing:border-box;max-height:calc(100dvh - max(24px,env(safe-area-inset-top)) - env(safe-area-inset-bottom));overflow:auto;padding:20px 22px;color:#f4ecd9;background:#203832;border:1px solid #aba582;border-top:4px solid #c5a570;border-radius:7px;box-shadow:0 10px 36px #0b181980}
+:is(#bank-dialog,#vault-dialog)::backdrop {background:#09181164}
+:is(#bank-dialog,#vault-dialog) .bank-letterhead {margin:0 0 9px;color:#dfc69c;font:600 .8rem Georgia,serif;letter-spacing:.07em}
+:is(#bank-dialog,#vault-dialog) h2 {margin:0;font:600 1.5rem Georgia,serif}
+:is(#bank-dialog,#vault-dialog) small {display:block;font:500 .8rem system-ui;color:#d1dbd0;margin-top:2px}
+:is(#bank-dialog,#vault-dialog) p {line-height:1.4}
+:is(#bank-dialog,#vault-dialog) [data-police-info] {font-size:.88rem;border-top:1px solid #758377;padding-top:10px;margin-bottom:2px}
+:is(#bank-dialog,#vault-dialog) label:not([hidden]) {display:flex;align-items:center;gap:7px;min-height:44px;cursor:pointer}
+:is(#bank-dialog,#vault-dialog) input {width:18px;height:18px;accent-color:#d6b582}
 .bank-choices {display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:12px}
 .bank-choices button {font:600 .95rem system-ui;min-height:44px;padding:6px 16px;border:1px solid #a9ad98;border-radius:4px;color:#f5f1e4;background:#31483e;cursor:pointer}
 .bank-choices [data-rob] {background:#eed4a3;color:#342917;border-color:#eed4a3}
-#bank-dialog :focus-visible {outline:2px solid white;outline-offset:2px}
+:is(#bank-dialog,#vault-dialog) :focus-visible {outline:2px solid white;outline-offset:2px}
 
 /* The look surface stays open for another thumb while the stick is held. */
 #touch-look {position:absolute;right:max(20px,env(safe-area-inset-right));top:40%;display:flex;align-items:center;gap:7px;padding:5px 9px;pointer-events:none;color:#fffdf2;background:#17251eda;border:1px solid #b1bfad88;border-radius:20px;font:650 12px/1.2 system-ui}

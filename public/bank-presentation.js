@@ -6,6 +6,7 @@ const ease=(t,start,end)=>{
   return u*u*(3-2*u);
 };
 
+export const vaultAlarmed=vault=>!!vault && ['drilling','jammed','fuse','open'].includes(vault.phase);
 const parcelOnCounter={x:-.67,y:1.888,z:3.98,pitch:0};
 
 export function bankPresentation(bank,tick,reducedMotion=false){
@@ -27,8 +28,10 @@ export function bankPresentation(bank,tick,reducedMotion=false){
     pitch:-.20*lift*(1-push)
   };
   const cashGrip=offering?ease(elapsed,offerStart,offerStart+.18):handoff && !reducedMotion?1-ease(elapsed,0,.64):0;
-  return {phase,active,elapsed,parcel,offering,cashGrip,reducedMotion,
+  const vault=bank?.vault,vaultAlarm=vaultAlarmed(vault);
+  const alarmed=active || vaultAlarm,beat=(tick/30)%1e5;
+  return {phase,active,elapsed,parcel,offering,cashGrip,reducedMotion,vault,tick,alarm:alarmed && !reducedMotion,
     threat:reducedMotion?Number(active):threat,
-    glow:active?(reducedMotion?.75:.68+.32*Math.cos(elapsed*Math.PI*1.5)):0,
-    sign:active?(handoff?'cash':'alarm'):cooldown?(bank.outcome==='collected'?'collected':'interrupted'):null};
+    glow:active?(reducedMotion?.75:.68+.32*Math.cos(elapsed*Math.PI*1.5)):vaultAlarm?(reducedMotion?.75:.68+.32*Math.cos(beat*Math.PI*1.5)):0,
+    sign:active?(handoff?'cash':'alarm'):vaultAlarm?'vault':cooldown?(bank.outcome==='collected'?'collected':'interrupted'):null};
 }

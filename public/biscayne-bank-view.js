@@ -1,5 +1,6 @@
 import {bankSite,bankFront,bankServiceParts} from './bank-site.js';
 import * as THREE from 'three';
+import {vaultWing} from './bank-vault-view.js';
 
 const green=0x194d48,teal=0x32766a,bronze=0xad8755,ivory=0xe6d9b7;
 const stone=0xcfc2a5,oak=0x825935,ink=0x34413e;
@@ -17,8 +18,11 @@ export function bankFrontage(scene,Batch){
   box(0xe3d8bf,0,3.95,depth/2,bankSite.w,.28,depth);
   box(stone,0,4.44,depth/2,bankSite.w,.72,depth);
   box(0x8a8170,0,4.85,depth/2,bankSite.w+.38,.11,depth+.40);
+  const tints={desk:oak,cabinet:green,vaultWall:0x9a9c98,deposit:0x8a7448,cart:0x6f777c,bullion:0x3a3f43,crate:0x7a6446};
   for(const part of bankServiceParts){
-    const x=part.x-bankSite.x,z=part.z-bankFront,tint=part.kind==='desk'?oak:part.kind==='cabinet'?green:stone;
+    // The vault door and the cart and bullion bodies are drawn by vaultWing.
+    if(part.vaultDoor || part.kind==='cart' || part.kind==='bullion')continue;
+    const x=part.x-bankSite.x,z=part.z-bankFront,tint=tints[part.kind]??stone;
     box(tint,x,part.bottom+part.h/2,z,part.w,part.h,part.d);
     if(part.kind==='desk'){
       box(bronze,x,1.62,z,1.70,.075,.7);
@@ -280,8 +284,10 @@ export function bankFrontage(scene,Batch){
     alarm:['BRANCH ALARM','#501a16','#ffd9bc'],
     cash:['CASH READY','#501a16','#ffedb5'],
     collected:['PAYOUT COLLECTED','#1c4036','#d4f5cd'],
-    interrupted:['WINDOW CLOSED','#493827','#ffe4b4']
+    interrupted:['WINDOW CLOSED','#493827','#ffe4b4'],
+    vault:['VAULT BREACH','#501a16','#ffd9bc']
   };
+  const updateVault=vaultWing(group,Batch);
   let lastSign=null;
   cube.dispose();cylinder.dispose();
   return (doors,visual)=>{
@@ -290,6 +296,7 @@ export function bankFrontage(scene,Batch){
     signal.color.copy(dim).lerp(lit,glow);
     wash.intensity=15*glow;
     cash.visible=!!parcel;
+    updateVault(visual.vault,visual.tick??0,visual.alarm);
     if(parcel){
       cash.position.set(parcel.x,parcel.y,parcel.z);
       cash.rotation.x=parcel.pitch;

@@ -110,6 +110,7 @@ import { conifers, granite, floorMaterial, alpineGlass, fieldPaint } from './lan
 import { aircraftBody } from './aircraft-body.js';
 import { cityStreets } from './brickell-scene.js';
 import { collapseFx } from './structural-collapse-view.js';
+import { vaultFx } from './bank-vault-view.js';
 import {addEisenhowerCarrier} from './eisenhower-carrier.js';
 import {jetKinds,helicopterKinds,isJetKind,isHelicopterKind,pilotJetKind,pilotHelicopterKind,crewHelicopterKind} from './aircraft-fleet.js';
 import {addBasketballCourt,basketballLooks} from './basketball-view.js';
@@ -818,6 +819,9 @@ function fieldEffects(scene,gore,camera,detail=()=>'medium') {
   const explosion=explosionFx({puff:plume.puff,particle,random:rng,fx:fireView.fx,detail});
   collapseFx.dust=explosion.dust;
   collapseFx.chunk=(pos,vel,size,tint,life,settleY)=>particle(pos,vel,size,tint,life,{gravity:9.81,settleY,bounce:.28,spin:3+rng()*7});
+  vaultFx.spark=(pos,vel,size,tint,life)=>particle(pos,vel,size,tint,life,{gravity:9.81,settleY:.83,bounce:.2});
+  vaultFx.blast=at=>explosion.blast(at,{normal:new THREE.Vector3(0,0,-1),scale:.7,camera,ground:.824});
+  vaultFx.smoke=at=>plume.puff(at,new THREE.Vector3(0,.4,-.2),.25,.9,1.6,0x5a5652,.5);
   const vehicleBlast=vehicleBlastFx(scene,{boom:explosion,puff:plume.puff,fx:fireView.fx,random:rng,detail,
     groundAt:(x,z,y)=>groundHeight(x,z,y)});
   const wreck=aircraftWreck(scene,plume.puff,particle,rng);
@@ -1740,6 +1744,16 @@ export function createScene(canvas) {
         a.scubaTank=gear.mesh(a.upper,a.material,false);
       }
       if(a.scubaTank)a.scubaTank.visible=!!state.scuba && !!state.swimming;
+      if(state.loot && !a.heistBag){
+        // A black canvas duffel slung across the back while carrying heist loot.
+        const bag=new Batch();
+        bag.add(trunk,0x1d1f22,0,1.18,.27,.17,.36,.12,0,0,Math.PI/2);
+        for(const y of [1.07,1.29])bag.add(round,0x2b2e31,0,y,.27,.18,.02,.18,0,0,Math.PI/2);
+        bag.beam(0x34373a,[-.14,1.42,.2],[.16,1.02,-.08],.035);
+        bag.add(round,0x6f8a5c,.05,1.18,.345,.05,.012,.05,Math.PI/2);
+        a.heistBag=bag.mesh(a.upper,a.material,false);
+      }
+      if(a.heistBag)a.heistBag.visible=!!state.loot && !state.dead;
       if(a.parade)a.parade.visible=!!state.paradeCostume && !seated && !station && !skipper && !entering;
       const mauling=state.dead && world.sharkDefeats?.find(e=>e.playerId===state.id);
       if(a.root.visible && mauling){

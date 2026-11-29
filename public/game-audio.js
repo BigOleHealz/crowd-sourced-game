@@ -10,6 +10,8 @@ import {dogOwnerDialogue,ownerSpeech} from './dog-owner-dialogue.js';
 import {marineBlastCalls,marineImpactSound} from './marine-float.js';
 import {crowdPanicAudio,crowdVoices} from './crowd-panic-audio.js';
 import {bankDesk} from './bank-rules.js';
+import {vaultDoorCenter} from './bank-vault.js';
+import {vaultAlarmed} from './bank-presentation.js';
 import {clubSpeaker} from './club-lucero.js';
 import {ambientScene,ambientBuffer} from './district-ambience.js';
 import {doorBuffer,doorCue} from './car-door-sound.js';
@@ -312,7 +314,7 @@ export function createGameAudio(button,slider,level,caption) {
     }
     return true;
   }
-  let bankSerial=0,pendingBankClip=false,bankVoiceUntil=0;
+  let bankSerial=0,pendingBankClip=false,bankVoiceUntil=0,lastVaultPhase=null;
   let previousRides;
   let previousDogs;
   const courtSounds=courtContactAudio();
@@ -444,7 +446,11 @@ export function createGameAudio(button,slider,level,caption) {
       venueMusic('beach-dj',beachDJ,beachRange<32,.72*Math.max(0,1-beachRange/32),listener,yaw);
       motor('lucero',party,!!party && buffers.has('lucero'),1,.55*(1-partyRange/36),listener,yaw,'yacht-party-music');
       venueMusic('club-speakers',clubSpeaker,inEarshot,.56,listener,yaw);
-      const bankAlarm=world.bank?.phase==='alarm' || world.bank?.phase==='handoff';
+      const vault=world.bank?.vault;
+      if(vault?.phase==='open' && (lastVaultPhase==='fuse' || (lastVaultPhase && lastVaultPhase!=='open' && vault.method==='charge')))
+        burst('explosion',vaultDoorCenter,listener,yaw,1.1,0);
+      lastVaultPhase=vault?.phase;
+      const bankAlarm=world.bank?.phase==='alarm' || world.bank?.phase==='handoff' || vaultAlarmed(vault);
       const nearBank=bankAlarm && Math.hypot(listener.x-bankDesk.x,listener.y-bankDesk.y,listener.z-bankDesk.z)<45;
       motor('branch-alarm',bankDesk,nearBank,1,context.currentTime<bankVoiceUntil?.24:.84,listener,yaw);
       const local=new Set();
