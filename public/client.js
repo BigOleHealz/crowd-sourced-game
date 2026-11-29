@@ -480,7 +480,7 @@ function beachHint(action){
 function clubInteraction(){
   if(!CITY || mode || !self || vitals.dead || vitals.fall)return '';
   if(vitals.clubSince!=null)return 'Leave dance';
-  if(!canChangeStance(self) || !inBoothAisle(self) || !world.npcs.some(n=>n.id==='lucero-daniel' && n.performer))return '';
+  if(!canChangeStance(self) || !inBoothAisle(self) || !world.npcs.some(n=>n.id==='lucero-vera' && n.performer))return '';
   return 'Sit for a private dance';
 }
 function dogInteraction(){

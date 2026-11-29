@@ -8,7 +8,7 @@ const eveningFabrics=new Map();
 
 // Oval sections give collars, cuffs and hems a fitted edge. All pieces on
 // one bone are baked into one mesh by the same Batch used for the scenery.
-function sections(rows, count=16) {
+export function sections(rows, count=16) {
   const points=[], indices=[];
   for (const [y, width, depth, z=0] of rows) {
     for (let i=0; i<count; i++) {
@@ -80,7 +80,7 @@ function dressPatrolLimb(limb,p,Batch,material){
 }
 
 const faceRows=[[.006,.048,.053,-.025],[.029,.074,.076,-.012],[.080,.093,.090,-.006],[.121,.100,.099],[.169,.101,.102,.003],[.208,.093,.096,.007],[.242,.074,.078,.009],[.263,.045,.051,.011],[.270,.004,.006,.011]];
-function faceGeometry(profile) {
+export function faceGeometry(profile) {
   const {officer,infectedFace}=profile,cell=infectedFace??profile.face;
   const cols=infectedFace!=null?2:officer?3:4,rows=infectedFace!=null || officer?2:5;
   const verts=[],uv=[],idx=[],n=32;
