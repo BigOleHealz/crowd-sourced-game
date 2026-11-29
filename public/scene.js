@@ -1231,24 +1231,31 @@ function cameraDistance(target,vector,wanted,hp,margin=0,doors,indoors=false,yac
 }
 
 import {createSprintGate} from './marina-sprint-view.js';
+import {qualityTiers,storedGraphicsChoice,detectTier,resolveTier,gpuName,filmicExposure} from './graphics-quality.js';
 export function createScene(canvas) {
   preloadPlayerScan();
   preloadNathan();
   const profileFrames=new URLSearchParams(location.search).get('perf')==='1';
   const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,1.5));
+  let graphicsChoice=storedGraphicsChoice();
+  const startTier=resolveTier(graphicsChoice,()=>detectTier());
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:qualityTiers[startTier].antialias,alpha:false,powerPreference:'high-performance'});
+  const gpu=gpuName(renderer.getContext());
+  let graphicsTier=resolveTier(graphicsChoice,()=>detectTier({gpu}));
+  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,qualityTiers[graphicsTier].pixelRatio));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.needsUpdate=true;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=filmicExposure;
   const scene=new THREE.Scene(),updateInteriors=buildingInteriorView(scene,Batch),camera=new THREE.PerspectiveCamera(55,1,.09,CITY?730:400);
   scene.fog=new THREE.FogExp2(CITY ? 0xc0d3d9 : 0xa5a9a4,CITY ? .005 : .0067);
   const ambient=new THREE.HemisphereLight(0xd6dce1,0xaaa087,1.74);scene.add(ambient);
   const sun=new THREE.DirectionalLight(0xffe3b5,1.93);
   sun.position.set(-36,32,-21); sun.castShadow=true;
-  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.mapSize.setScalar(qualityTiers[graphicsTier].shadowSize);
   Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:1,far:130});
   if(!CITY){
     const centerZ=(MAP.northBound+MAP.bounds)/2;
@@ -1370,6 +1377,18 @@ export function createScene(canvas) {
   const target=new THREE.Vector3(), boom=new THREE.Vector3();
   const desired=new THREE.Vector3(), sideways=new THREE.Vector3();
   let clock=0,lastWidth=0,lastHeight=0,ready=false;
+  function setGraphics(choice){
+    graphicsChoice=choice;
+    graphicsTier=resolveTier(choice,()=>detectTier({gpu}));
+    const tier=qualityTiers[graphicsTier];
+    renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,tier.pixelRatio));
+    if(sun.shadow.mapSize.x!==tier.shadowSize){
+      sun.shadow.mapSize.setScalar(tier.shadowSize);sun.shadow.map?.dispose();sun.shadow.map=null;
+      renderer.shadowMap.needsUpdate=true;
+    }
+    lastWidth=lastHeight=0;resize();
+    return {tier:graphicsTier,reloadNeeded:tier.antialias!==renderer.getContextAttributes()?.antialias};
+  }
   function resize(){
     const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
     if(w===lastWidth && h===lastHeight) return;
@@ -2011,7 +2030,7 @@ export function createScene(canvas) {
       effects.shot(shot,shot.source,displayedWorld);
     }
   }
-  return {resetSurfaceMarks(){pendingMuzzles.length=0;marks.reset();swimmerImpacts.clear();gore.clear();},setLighting:lighting.setLevel,render,resize,aimAt,showShots,glassBurst:effects.glassBurst,dispose(){scene.traverse(node=>{
+  return {resetSurfaceMarks(){pendingMuzzles.length=0;marks.reset();swimmerImpacts.clear();gore.clear();},setLighting:lighting.setLevel,setGraphics,graphicsTier:()=>graphicsTier,render,resize,aimAt,showShots,glassBurst:effects.glassBurst,dispose(){scene.traverse(node=>{
     if(node.isMesh){node.skeleton?.dispose();node.geometry.dispose();node.material.map?.dispose();node.material.dispose();}
   });shadowMap.dispose();renderer.dispose();}};
 }
