@@ -24,7 +24,7 @@ import {marketPanel} from './market-panel.js';
 import {atBeachClub,barMenu,beachClubAction,beachClubLabel,pourTicks} from './beach-club.js';
 import {inClub,inBoothAisle,nearClubDoor} from './club-lucero.js';
 import {breathSeconds} from './scuba.js';
-import {canSpearfish,spearRange} from './spearfishing.js';
+import {bountySpecies,canSpearfish,spearRange} from './spearfishing.js';
 import {fishSpecies} from './reef-fish.js';
 import {createTouchControls,touchLayout,touchUseLabel} from './touch-controls.js';
 import {inSkatePark} from './skate-park.js';
@@ -1374,15 +1374,18 @@ function updateEquipment(local) {
   canvas.classList.toggle('spear-sight',canSpear && byId('guide').hidden);
   if(canSpear){
     const record=vitals.spearfishing,last=record?.last;
-    const tally=record?.count?' · '+record.count+' caught · '+record.score+' pts':'';
+    const tally=record?.count?' · '+record.count+' caught · '+record.score+' pts'+(record.cash?' · $'+record.cash:''):'';
+    const bounty=fishSpecies[bountySpecies(world.simTick??0)].name;
     const recent=last && world.simTick-last.tick<100;
     if(recent && last.catch){
       const fish=last.catch;
       prompt.textContent=(fish.trophy?'Trophy ':'Caught ')+fishSpecies[fish.species].name+' · '+fish.lengthCm+' cm'+
-        (fish.best?' · New best':'')+' · +'+fish.points+' pts'+tally;
+        (fish.best?' · New best':'')+(fish.bounty?' · Bounty ×2':'')+(fish.multiplier?' · Streak ×'+fish.multiplier:'')+
+        ' · +'+fish.points+' pts · +$'+fish.cash+tally;
     }else if(recent && last.hitKind)prompt.textContent='Hit '+last.hitKind+(last.hitDead?' · Defeated':' · '+last.hitHp+' HP left')+tally;
-    else if(recent)prompt.textContent='Miss · The school scattered · Wait for it to settle'+tally;
-    else if(!sharkNearby)prompt.textContent=(touch.active?'Aim at a fish · Tap Spear':'Aim at a fish · F or click to spear')+tally;
+    else if(recent)prompt.textContent='Miss · '+(last.streakLost?last.streakLost+'-catch streak lost':'The school scattered · Wait for it to settle')+tally;
+    else if(!sharkNearby)prompt.textContent=(touch.active?'Aim at a fish · Tap Spear':'Aim at a fish · F or click to spear')+' · Bounty: '+bounty+' ×2'+
+      (record?.streak>=1?' · Streak '+record.streak:'')+tally;
   }
   if(local.swimming && local.outOfAir)prompt.textContent='Out of air · Surfacing';
   if(climbingLadder){
