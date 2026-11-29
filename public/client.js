@@ -1004,8 +1004,8 @@ function remoteFrame(time) {
     return newer.map(p => {
       const q = older.find(q => p.id === q.id);
       if (!q || q.dead !== p.dead || Math.hypot(q.x - p.x, q.z - p.z) > 5) return p;
-      const fall=p.fall?.joints && q.fall?.started===p.fall.started ? {...p.fall,
-        joints:p.fall.joints.map((n,i)=>mix(q.fall.joints[i],n,t)),age:mix(q.fall.age,p.fall.age,t)} : p.fall;
+      const fall=p.fall && q.fall?.started===p.fall.started ? {...p.fall,age:mix(q.fall.age,p.fall.age,t),
+        recovery:mix(q.fall.recovery,p.fall.recovery,t)} : p.fall;
       const climb = q.climb && p.climb ? {...p.climb,t:mix(q.climb.t,p.climb.t,t)} : p.climb;
       const dive=q.dive && p.dive ? {...p.dive,time:mix(q.dive.time,p.dive.time,t)} : p.dive;
       const ride=p.ride && p.ride.id===q.ride?.id ? {...p.ride,yaw:angleMix(q.ride.yaw,p.ride.yaw,t)} : p.ride;

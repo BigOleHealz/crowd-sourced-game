@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import {J,pointSet,readJoints} from './ragdoll.js';
+import {J,pointSet,readJoints,createRagdoll,applyImpact,stepRagdoll,wakeRagdoll} from './ragdoll.js';
+import {vehicleContact} from './vehicle-contact.js';
+import {CITY} from './world.js';
+import {jetKinds,helicopterKinds} from './aircraft-fleet.js';
+const namedHulls=['rover','rover2','rover3','supercar','tank',...helicopterKinds,...jetKinds];
 import {groundHeight} from './world.js';
 
 const axisX=new THREE.Vector3(),axisY=new THREE.Vector3(),axisZ=new THREE.Vector3();
@@ -23,25 +27,76 @@ function pointBone(node,from,to,normal=down){
   target.subVectors(to,from).normalize().applyQuaternion(parentQ);
   node.quaternion.setFromUnitVectors(normal,target);node.updateWorldMatrix(false,false);
 }
+// Each browser simulates at most this many bodies; older ones freeze where they lie.
+const MAX_ACTIVE=8;
+const active=new Set();
+const AT_REST=new Set(['skateboard','lostLeg']);
 export function releaseRagdoll(a){
   if(!a.released)return;
   for(const [node,pos,quat] of a.released.saved){node.position.copy(pos);node.quaternion.copy(quat);}
+  active.delete(a.released.rag);
   a.released=null;a.gait=null;
 }
-export function poseRagdoll(a,s,dt){
+// Deaths and vehicle knockdowns go limp. A body first seen well into its fall
+// (late join, came into view) keeps the cheaper animated fall instead.
+export function ragdollWanted(a,s){
+  const f=s.fall;
+  if(!f)return false;
+  if(a.released?.started===f.started)return true;
+  if(!a.initialized || f.age>.6 || f.started==null)return false;
+  return !!s.dead || !AT_REST.has(f.cause);
+}
+function seedImpact(s){
+  const f=s.fall,hit=s.impact;
+  if(hit && Math.abs(hit.age-f.age)<.25)return hit;
+  const yaw=f.yaw||0;
+  return {kind:'collapse',dx:Math.sin(yaw)*.9,dy:0,dz:-Math.cos(yaw)*.9};
+}
+// Skip hull tests entirely when no vehicle or yacht is close to the body.
+function hullsNear(world,x,z){
+  if(!world)return null;
+  if(world.yacht)return world;
+  const near=v=>v && Math.abs(v.x-x)<9 && Math.abs(v.z-z)<9;
+  for(const v of world.traffic??[])if(near(v))return world;
+  for(const v of world.patrolCars??[])if(near(v))return world;
+  for(const v of world.boats??[])if(near(v))return world;
+  for(const key of namedHulls)if(near(world[key]))return world;
+  return null;
+}
+export function poseRagdoll(a,s,dt,world,animate){
   const f=s.fall;
   if(a.released?.started!==f.started){
     releaseRagdoll(a);
     const joints=[a.body,a.spine,a.head,...a.limbs.flatMap(l=>[l.leg,l.knee,l.ankle,l.arm,l.forearm])];
     const live=pointSet();readJoints(a,live);
+    const rag=createRagdoll(live),hit=seedImpact(s);
+    applyImpact(rag,hit,f.started+String(s.id).length*7);
     a.released={started:f.started,saved:joints.map(n=>[n,n.position.clone(),n.quaternion.clone()]),
-      live,points:pointSet(),handoff:a.initialized && f.age<.22 ? 0 : 1};
+      rag,live,points:pointSet(),hitTick:hit.tick};
+    if(active.size>=MAX_ACTIVE){const oldest=active.values().next().value;oldest.asleep=true;active.delete(oldest);}
+    active.add(rag);
+    // Catch up on the part of the fall that happened before this frame.
+    stepRagdoll(rag,Math.min(.6,f.age),world?.hp,hullsNear(world,s.x,s.z),null,40);
   }
-  const r=a.released;
-  r.handoff=Math.min(1,r.handoff+dt/.115);
-  for(let i=0;i<r.points.length;i++){
-    const p=r.points[i];p.fromArray(f.joints,3*i).multiplyScalar(.001);
-    if(r.handoff<1)p.lerp(r.live[i],1-r.handoff);
+  const r=a.released,rag=r.rag;
+  const P=rag.points,pelvis=origin.addVectors(P[J.hipL],P[J.hipR]).multiplyScalar(.5);
+  // A shot or a second car into a downed body pushes it again.
+  if(s.impact && s.impact.tick!==r.hitTick && s.impact.age<.3 && !(f.recovery>0)){
+    r.hitTick=s.impact.tick;applyImpact(rag,s.impact,s.impact.tick);
+    if(!active.has(rag)){active.add(rag);if(active.size>MAX_ACTIVE){const o=active.values().next().value;o.asleep=true;active.delete(o);}}
+  }
+  const hulls=hullsNear(world,pelvis.x,pelvis.z);
+  if(rag.asleep && hulls && active.size<MAX_ACTIVE && vehicleContact(pelvis.x,pelvis.y-.2,pelvis.z,hulls,CITY,.5).depth){wakeRagdoll(rag);active.add(rag);}
+  const recovery=s.dead ? 0 : f.recovery||0;
+  if(recovery>0)rag.asleep=true;
+  if(stepRagdoll(rag,dt,world?.hp,hulls,s)===false)active.delete(rag);
+  for(let i=0;i<r.points.length;i++)r.points[i].copy(P[i]);
+  if(recovery>0 && animate){
+    // Getting up: blend from where the body lies into the authored stand-up pose.
+    for(const [node,pos,quat] of r.saved){node.position.copy(pos);node.quaternion.copy(quat);}
+    animate();readJoints(a,r.live);
+    const t=recovery*recovery*(3-2*recovery);
+    for(let i=0;i<r.points.length;i++)r.points[i].lerp(r.live[i],t);
   }
   const p=r.points;
   const hips=origin.addVectors(p[J.hipL],p[J.hipR]).multiplyScalar(.5);
