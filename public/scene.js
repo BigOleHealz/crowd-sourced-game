@@ -109,6 +109,7 @@ import { createSupplyView } from './supply-view.js';
 import { conifers, granite, floorMaterial, alpineGlass, fieldPaint } from './landscape.js';
 import { aircraftBody } from './aircraft-body.js';
 import { cityStreets } from './brickell-scene.js';
+import { collapseFx } from './structural-collapse-view.js';
 import {addEisenhowerCarrier} from './eisenhower-carrier.js';
 import {jetKinds,helicopterKinds,isJetKind,isHelicopterKind,pilotJetKind,pilotHelicopterKind,crewHelicopterKind} from './aircraft-fleet.js';
 import {addBasketballCourt,basketballLooks} from './basketball-view.js';
@@ -814,6 +815,8 @@ function fieldEffects(scene,gore,camera,detail=()=>'medium') {
   const roadSplash=roadSplashView(scene,plume.puff,particle,rng);
   const fireView=districtFireEffects(scene,plume.puff,rng);
   const explosion=explosionFx({puff:plume.puff,particle,random:rng,fx:fireView.fx,detail});
+  collapseFx.dust=explosion.dust;
+  collapseFx.chunk=(pos,vel,size,tint,life,settleY)=>particle(pos,vel,size,tint,life,{gravity:9.81,settleY,bounce:.28,spin:3+rng()*7});
   const wreck=aircraftWreck(scene,plume.puff,particle,rng);
   let nextHullPuff=0;
   function yachtExhaust(yacht,dt) {
