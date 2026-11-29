@@ -9,12 +9,11 @@ export function structuralCollapseView(scene,buildings){
   const live=new Map(),cube=new THREE.BoxGeometry(),matrix=new THREE.Object3D(),color=new THREE.Color(),pose={};
   const material=new THREE.MeshPhongMaterial({shininess:28,specular:0x354246});
   material.onBeforeCompile=shader=>{
-    // panelSpan counts the bays and storeys a merged curtain-wall panel spans.
-    shader.vertexShader='attribute vec2 panelSpan; varying vec3 panelLocal; varying vec2 span;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n panelLocal=position;span=max(panelSpan,vec2(1.));');
-    shader.fragmentShader='varying vec3 panelLocal; varying vec2 span;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    shader.vertexShader='varying vec3 panelLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n panelLocal=position;');
+    shader.fragmentShader='varying vec3 panelLocal;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       if(diffuseColor.b>diffuseColor.r){
         vec2 uv=vec2(panelLocal.x+panelLocal.z,panelLocal.y)+.5;
-        float frame=max(step(.94,fract(uv.x*2.0*span.x)),max(step(.92,fract(uv.y*span.y)),step(.97,uv.y)));
+        float frame=max(step(.94,fract(uv.x*2.0)),step(.92,uv.y));
         diffuseColor.rgb=mix(diffuseColor.rgb*(.85+.17*uv.y),vec3(.29,.31,.30),frame);
       }`);
   };
@@ -49,9 +48,7 @@ export function structuralCollapseView(scene,buildings){
   };
   function create(event){
     const {pieces,end}=collapsePlan(event,buildings);
-    const geometryShape=event.home || event.tower!=null?cube.clone():cube;
-    if(event.tower!=null)geometryShape.setAttribute('panelSpan',new THREE.InstancedBufferAttribute(
-      Float32Array.from(pieces.flatMap(p=>[p.cols??1,p.rows??1])),2));
+    const geometryShape=event.home?cube.clone():cube;
     if(event.home)geometryShape.setAttribute('sectionStyle',new THREE.InstancedBufferAttribute(
       Float32Array.from(pieces,p=>p.type==='house-wall'?1:p.type==='house-roof'?2:0),1));
     const mesh=new THREE.InstancedMesh(geometryShape,event.home?houseMaterial:material,pieces.length);

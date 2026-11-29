@@ -1,15 +1,12 @@
 import {housePieces} from './residential-falls.js';
 // Every falling slab and facade panel uses the same deterministic trajectory
 // in the renderer and server. Only the event, missing bays and age are sent.
-import {bandHeight,baysAcross,baysPerFloor,towerStride,towerCellBounds} from './tower-damage.js';
+import {bandHeight,baysPerFloor,towerStride,towerCellBounds} from './tower-damage.js';
 import {casaSlabs} from './casa-luma.js';
 import {mareLoggiaRoof,mareParts} from './palazzo-mare.js';
 
 const estateSlabs=[casaSlabs,[...mareParts.filter(p=>p.kind==='slab'),mareLoggiaRoof]];
 const gravity=15;
-// Landed sections stay whole long enough to read as pieces of the building,
-// then sink into the rubble. Only the fall itself is hazardous.
-export const restSeconds=1.4,settleSeconds=.9;
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 
 export function collapsePlan(event,buildings){
@@ -29,9 +26,7 @@ export function collapsePlan(event,buildings){
     const yaw=(rand()-.5)*.10;
     const land=delay+duration;
     end=Math.max(end,land);
-    const p={x,z,low,w,h,d,drop,delay,duration,land,dx,dz,yaw,tilt,ux,uz,ground,type,color,pitch};
-    pieces.push(p);
-    return p;
+    pieces.push({x,z,low,w,h,d,drop,delay,duration,land,dx,dz,yaw,tilt,ux,uz,ground,type,color,pitch});
   }
   if(event.home){housePieces(event,piece);}
   else if(event.tower!=null){
@@ -39,7 +34,7 @@ export function collapsePlan(event,buildings){
     if(!b)return {pieces,end:0};
     const missing=new Set(event.missing);
     const floors=Math.ceil(b.eave/bandHeight);
-    const ground=b.base,cells=new Map();
+    const ground=b.base;
     for(let row=0;row<floors;row++)for(let col=0;col<baysPerFloor;col++){
       const id=b.towerId*towerStride+row*baysPerFloor+col;
       if(missing.has(id))continue;
@@ -50,36 +45,10 @@ export function collapsePlan(event,buildings){
       const side=ux*(x-b.x)/b.w+uz*(z-b.z)/b.d;
       const delay=.31+.033*row+(dirLength?.23*(.72-side):.04*(col%4))+.06*rand();
       piece(x,z,top-.20,.23,w-.025,d-.025,ground,delay,'slab');
-      if(wallH>.15)cells.set(row*baysPerFloor+col,{west,east,north,south,x,z,low:r.y0+.04,high:r.y0+.04+wallH,delay});
-    }
-    // Facade glazing breaks away in two-storey, two-bay panels where all four
-    // bays survive, so a collapse sheds recognisable sections of curtain wall.
-    // Bays beside earlier breaches fall on their own.
-    const faces=[
-      {cell:k=>k*baysAcross,alongZ:true,at:c=>c.west},
-      {cell:k=>k*baysAcross+baysAcross-1,alongZ:true,at:c=>c.east},
-      {cell:k=>k,alongZ:false,at:c=>c.north},
-      {cell:k=>baysPerFloor-baysAcross+k,alongZ:false,at:c=>c.south},
-    ];
-    for(const face of faces)for(let row=0;row<floors;row+=2)for(let k=0;k<baysAcross;k+=2){
-      const group=[],present=[];
-      for(const dr of [0,1])for(const dk of [0,1]){
-        const c=cells.get((row+dr)*baysPerFloor+face.cell(k+dk));
-        group.push(c);if(c)present.push(c);
-      }
-      if(present.length===4){
-        const [a,b2,c,d2]=group,low=a.low,high=Math.max(c.high,d2.high);
-        const from=face.alongZ?a.north:a.west,to=face.alongZ?b2.south:b2.east;
-        const delay=Math.min(...group.map(g=>g.delay))+.07,mid=(from+to)/2,span=to-from-.05;
-        const p=face.alongZ?piece(face.at(a),mid,low,high-low,.2,span,ground,delay,'glass')
-          :piece(mid,face.at(a),low,high-low,span,.2,ground,delay,'glass');
-        if(p){p.cols=2;p.rows=2;}
-        continue;
-      }
       // Window panels stay attached for the first beat, then drop with their bay.
-      for(const c of present){
-        if(face.alongZ)piece(face.at(c),c.z,c.low,c.high-c.low,.13,c.south-c.north-.05,ground,c.delay+.07,'glass');
-        else piece(c.x,face.at(c),c.low,c.high-c.low,c.east-c.west-.05,.13,ground,c.delay+.07,'glass');
+      if(wallH>.15){
+        if(col%4===0 || col%4===3)piece(col%4===0?west:east,z,r.y0+.04,wallH,.13,d-.05,ground,delay+.07,'glass');
+        if(col<4 || col>=12)piece(x,col<4?north:south,r.y0+.04,wallH,w-.05,.13,ground,delay+.07,'glass');
       }
     }
   }else{
@@ -104,14 +73,14 @@ export function collapsePlan(event,buildings){
     p.north=Math.min(p.z,p.z+p.dz)-radius;p.south=Math.max(p.z,p.z+p.dz)+radius;
     west=Math.min(west,p.west);east=Math.max(east,p.east);north=Math.min(north,p.north);south=Math.max(south,p.south);
   }
-  return {pieces,end:end+restSeconds+settleSeconds+.3,west,east,north,south};
+  return {pieces,end:end+1.2,west,east,north,south};
 }
 
-// The intact moving volume remains hazardous until its first impact. It then
-// rests whole on the ground before shrinking into the rubble.
+// The intact moving volume remains hazardous until its first impact. Its
+// fragments settle and shrink over the following half-second into the rubble.
 export function piecePose(p,time,out){
   const t=clamp((time-p.delay)/p.duration,0,1),q=t*t;
-  const settled=clamp((time-p.land-restSeconds)/settleSeconds,0,1),remain=1-settled;
+  const settled=clamp((time-p.land)/.56,0,1),remain=1-settled;
   // Rotate each section about a horizontal axis aligned across the fall.
   // The three basis columns below are used verbatim for display and contact.
   const tilt=p.tilt*(t*t*(3-2*t)),sn=Math.sin(tilt),cs=Math.cos(tilt),dx=p.ux,dz=p.uz;
@@ -129,7 +98,7 @@ export function piecePose(p,time,out){
   out.x=p.x+p.dx*q;out.z=p.z+p.dz*q;
   out.w=p.w*remain;out.d=p.d*remain;out.h=p.h*remain;
   const extent=.5*(Math.abs(out.xy)*out.w+out.yy*out.h+Math.abs(out.zy)*out.d);
-  out.y=Math.max(p.ground+extent,p.low-p.drop*q+out.h/2)+(time>p.land?Math.sin(clamp((time-p.land)/.35,0,1)*Math.PI)*.08:0);
+  out.y=Math.max(p.ground+extent,p.low-p.drop*q+out.h/2)+Math.sin(settled*Math.PI)*remain*.08;
   out.low=out.y-extent;out.top=out.y+extent;
   return out;
 }
