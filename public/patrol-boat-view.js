@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { helmCushion, helmWheel, patrolFleet } from './patrol-boats.js';
 import { turretView } from './mount-view.js';
 
-const dark=0x2c3839, steel=0x84958e, bone=0xc7c9b6, orange=0xd47d42;
+const steel=0x8a9392, haze=0x6b7477, deckGrey=0x474e4f, black=0x1e2324, olive=0x4c5236;
 const tubePath=new THREE.CatmullRomCurve3([
   [ .85,.38,2.48],[ .86,.42,1.93],[ .86,.43,.57],[ .82,.47,-.85],
   [ .70,.54,-1.68],[ .44,.62,-2.26],[0,.66,-2.45],
@@ -28,7 +28,7 @@ function collarGeometry() {
     positions.push(...collarPoint(t,a).toArray());
     const seam=[.08,.22,.35,.46,.54,.65,.78,.92].some(v=>Math.abs(v-t)<.009);
     const rub=Math.cos(a)>.945;
-    color.setHex(rub?0x2e3837:seam?0x54635e:0x68746c);
+    color.setHex(rub?0x262b2c:seam?0x3b4243:0x4d5556);
     color.multiplyScalar(.84+.16*Math.sin(a));colors.push(color.r,color.g,color.b);
     if(j<along&&k<around){
       const i=j*(around+1)+k;
@@ -51,13 +51,13 @@ function hull(batch){
     g.computeVertexNormals();batch.add(g,tint,0,0,0);g.dispose();
   }
   const rings=stations.map(section);
-  hullStrips(batch,rings,[...[0,1,2,3,4,5].map(i=>[i,i+1,i===0||i===5?0x556767:0x324849]),[6,0,0x878c7b]]);
+  hullStrips(batch,rings,[...[0,1,2,3,4,5].map(i=>[i,i+1,i===0||i===5?0x5f686b:0x2f3637]),[6,0,0x5a6264]]);
   const rear=rings.at(-1);
-  for(let k=0;k<3;k++)plate(rear[k],rear[k+1],rear[5-k],rear[6-k],0x52615d);
+  for(let k=0;k<3;k++)plate(rear[k],rear[k+1],rear[5-k],rear[6-k],0x4c5456);
 }
 function hullNumber(id) {
   const c=document.createElement('canvas');c.width=256;c.height=64;
-  const ctx=c.getContext('2d');ctx.fillStyle='#e7e4ca';ctx.font='bold 48px sans-serif';
+  const ctx=c.getContext('2d');ctx.fillStyle='#d9dcd6';ctx.font='bold 46px monospace';
   ctx.textAlign='center';ctx.fillText(id==='bay-rhib'?'BAY  04':'KEY  07',128,50);
   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
   return new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
@@ -71,73 +71,109 @@ function buildBoat(scene,Batch,material,id) {
   root.add(collar);Object.assign(collar.userData,{impactSurface:'solid',target:id});
   hull(fittings);
   function block(t,x,y,z,w,h,d,tilt=0){fittings.add(box,t,x,y,z,w,h,d,tilt);}
-  // Non-slip floor, drainage strips, forepeak locker and coaming.
-  block(0x656e64,0,.449,.54,1.42,.025,2.97);
-  for(const x of [-.57,.57])block(0x485653,x,.464,.53,.036,.008,2.82);
-  block(bone,0,.55,-1.64,.86,.19,.61);block(0x939f92,0,.658,-1.65,.74,.025,.53);
-  block(dark,0,.679,-1.53,.16,.021,.04);
+  // Grey non-slip deck with recessed drains, a bow locker and a tow eye.
+  block(deckGrey,0,.449,.54,1.42,.025,2.97);
+  for(const x of [-.57,.57])block(0x353c3d,x,.464,.53,.036,.008,2.82);
+  for(let z=-.6;z<2.0;z+=.42)block(0x3f4647,0,.463,z,1.30,.006,.02);
+  block(haze,0,.54,-1.66,.86,.17,.62);block(0x5a6366,0,.632,-1.66,.74,.02,.5);
+  block(black,0,.646,-1.48,.14,.012,.04);block(black,0,.646,-1.84,.14,.012,.04);
+  fittings.add(ring,steel,0,.70,-2.18,.07,.07,.07,Math.PI/2);
+  fittings.beam(steel,[0,.62,-2.08],[0,.70,-2.15],.03);
+  // Collar grab lines and rope loops along both tubes.
   for(const side of [-1,1]){
     for(const z of [-1.40,-.66,.18,.98,1.69]){
       const x=side*(Math.abs(z+1.4)<.01?.80:.88);
-      fittings.beam(0x47534e,[x,.63,z-.18],[x,.70,z-.13],.028);
-      fittings.beam(0x353f3d,[x,.70,z-.13],[x,.70,z+.13],.028);
-      fittings.beam(0x47534e,[x,.70,z+.13],[x,.63,z+.18],.028);
+      fittings.beam(0x2a3031,[x,.63,z-.18],[x,.69,z-.13],.022);
+      fittings.beam(0x22282a,[x,.69,z-.13],[x,.69,z+.13],.022);
+      fittings.beam(0x2a3031,[x,.69,z+.13],[x,.63,z+.18],.022);
     }
-    block(orange,side*.856,.664,.71,.16,.015,.38);
-    block(bone,side*.856,.675,.71,.17,.010,.095);
-    fittings.add(round,steel,side*.72,.61,1.96,.083,.037,.07);
-    fittings.add(round,side<0?0xac5142:0x75a990,side*.58,.68,-1.9,.06,.039,.068);
+    // Navigation lights on the collar shoulders.
+    fittings.add(round,side<0?0x8f3328:0x3f8a5c,side*.58,.70,-1.9,.05,.034,.06);
   }
-  // Helm console and wheel ahead of the seated helm position.
-  block(0x63746d,0,.75,-1.02,.71,.62,.42);block(bone,0,1.03,-1.07,.74,.18,.51,-.12);
-  block(dark,0,1.126,-.97,.56,.036,.26,-.15);
-  block(0x637e7b,-.06,1.152,-.972,.22,.022,.11,-.15);
+  // Angular console with a raked windscreen, multifunction display and throttle box.
+  const consoleZ=-1.02;
+  block(haze,0,.75,consoleZ,.74,.62,.46);
+  block(0x5f686b,0,1.075,consoleZ-.04,.78,.05,.56,-.16);
+  for(const side of [-1,1])block(haze,side*.36,.86,consoleZ-.02,.05,.40,.48,0,0,side*.08);
+  block(black,0,1.112,consoleZ+.06,.58,.03,.27,-.18);
+  block(0x2b4a52,-.07,1.13,consoleZ+.065,.30,.006,.17,-.18);
+  block(0x3d5f5a,.20,1.13,consoleZ+.09,.10,.006,.08,-.18);
+  block(black,.27,1.0,consoleZ+.26,.14,.12,.12);
+  fittings.beam(steel,[.27,1.06,consoleZ+.30],[.27,1.15,consoleZ+.36],.016);
   const {y:wheelY,z:wheelZ,radius,tilt}=helmWheel;
-  fittings.beam(dark,[0,1.04,-.82],[0,wheelY,wheelZ],.052);
-  fittings.add(ring,dark,0,wheelY,wheelZ,radius,radius,radius,tilt);
+  fittings.beam(black,[0,1.04,-.82],[0,wheelY,wheelZ],.05);
+  fittings.add(ring,black,0,wheelY,wheelZ,radius,radius,radius,tilt);
   for(const angle of [Math.PI/6,5*Math.PI/6,-Math.PI/2]){
     const up=radius*Math.sin(angle);
     fittings.beam(steel,[0,wheelY,wheelZ],
-      [radius*Math.cos(angle),wheelY+up*Math.cos(tilt),wheelZ+up*Math.sin(tilt)],.015);
+      [radius*Math.cos(angle),wheelY+up*Math.cos(tilt),wheelZ+up*Math.sin(tilt)],.014);
   }
-  block(dark,0,.576,-.716,.47,.03,.23,.06);
-  for(const x of [-.17,.17]) fittings.beam(steel,[x,.48,-.72],[x,.57,-.72],.035);
-  for(const x of [-.32,.32]) fittings.beam(steel,[x,1.09,-1.19],[x,1.49,-1.125],.026);
-  fittings.beam(steel,[-.32,1.49,-1.125],[.32,1.49,-1.125],.026);
-  const screen=new THREE.Mesh(new THREE.BoxGeometry(.60,.35,.023),new THREE.MeshStandardMaterial({
-    color:0x88a5a2,transparent:true,opacity:.47,roughness:.22,depthWrite:false}));
-  screen.position.set(0,1.305,-1.154);screen.rotation.x=.16;root.add(screen);
+  // Windscreen frame.
+  for(const x of [-.34,.34])fittings.beam(black,[x,1.10,consoleZ-.18],[x,1.46,consoleZ-.11],.03);
+  fittings.beam(black,[-.34,1.46,consoleZ-.11],[.34,1.46,consoleZ-.11],.03);
+  const screen=new THREE.Mesh(new THREE.BoxGeometry(.64,.34,.018),new THREE.MeshStandardMaterial({
+    color:0x6f8c90,transparent:true,opacity:.42,roughness:.15,metalness:.3,depthWrite:false}));
+  screen.position.set(0,1.285,consoleZ-.145);screen.rotation.x=.19;root.add(screen);
   screen.userData.impactSurface='solid';screen.userData.target=id;
-  // Helm bolster, storage benches, grab rails and the aft gun station under its shared turret.
-  block(dark,0,.70,-.37,.37,.43,.33);
-  rubber.add(round,0x505b51,0,helmCushion.top-.099,helmCushion.z,.28,.099,.25);
-  rubber.add(round,0x4e594e,0,1.075,-.143,.265,.207,.067,-.12);
+  // Radar arch rising from the console: radome, searchlight, blue light bar, whip aerials.
+  const archZ=consoleZ+.06;
   for(const side of [-1,1]){
-    block(0x768479,side*.56,.616,.56,.32,.32,.78);
-    rubber.add(round,0x48564e,side*.56,.799,.56,.18,.071,.416);
-    fittings.beam(steel,[side*.67,.73,.20],[side*.67,.94,.20],.025);
-    fittings.beam(steel,[side*.67,.94,.20],[side*.67,.94,.91],.025);
-    fittings.beam(steel,[side*.67,.94,.91],[side*.67,.73,.91],.025);
+    fittings.beam(haze,[side*.40,1.05,archZ+.16],[side*.37,1.98,archZ+.02],.055,.09);
+    fittings.beam(haze,[side*.40,1.05,archZ-.16],[side*.37,1.98,archZ+.02],.05,.07);
   }
-  fittings.add(tube,0x63726c,0,.473,1.12,.25,.047,.25);
-  fittings.add(tube,dark,0,1.055,1.12,.086,1.16,.086);
-  // Outboard cowling and lower leg project beyond the transom.
-  block(0x384648,0,.39,2.24,.38,.39,.29);
-  rubber.add(round,0x333f42,0,.595,2.44,.305,.40,.285);
-  rubber.add(round,0x536263,0,.765,2.45,.296,.24,.277);
+  block(haze,0,2.0,archZ+.02,.86,.06,.40);
+  block(black,0,1.965,archZ+.02,.82,.012,.36);
+  fittings.add(tube,0xd5d8d2,0,2.10,archZ-.02,.21,.14,.21);
+  fittings.add(round,0xd5d8d2,0,2.17,archZ-.02,.21,.05,.21);
+  fittings.add(tube,black,.30,2.09,archZ-.10,.07,.11,.07,Math.PI/2);
+  fittings.add(tube,0xe6e2c8,.30,2.09,archZ-.16,.058,.012,.058,Math.PI/2);
   for(const side of [-1,1]){
-    block(0xced0b6,side*.282,.68,2.45,.024,.054,.28);
-    block(orange,side*.295,.635,2.45,.015,.028,.23);
-    for(let n=0;n<3;n++)block(dark,side*.264,.823,2.43+n*.045,.017,.036,.022);
+    fittings.beam(black,[side*.36,2.03,archZ+.16],[side*.40,3.05,archZ+.24],.012);
+    fittings.add(tube,black,side*.36,2.05,archZ+.16,.02,.04,.02);
   }
-  block(0x455150,0,.11,2.47,.20,.61,.20,-.15);block(dark,0,-.19,2.53,.36,.04,.27);
+  block(black,-.26,2.06,archZ+.12,.22,.05,.07);
+  // Tandem jockey seats with grab bars for the helm and the crew.
+  block(black,0,.70,-.37,.20,.43,.22);
+  rubber.add(round,0x2f3536,0,helmCushion.top-.099,helmCushion.z,.24,.099,.27);
+  rubber.add(round,0x2f3536,0,1.065,-.12,.20,.16,.06,-.12);
+  fittings.beam(steel,[-.22,1.18,-.10],[.22,1.18,-.10],.022);
+  for(const x of [-.22,.22])fittings.beam(steel,[x,1.18,-.10],[x,1.05,-.06],.022);
+  block(black,0,.66,.36,.20,.36,.22);
+  rubber.add(round,0x2f3536,0,.90,.34,.23,.09,.25);
+  fittings.beam(steel,[-.20,1.06,.08],[.20,1.06,.08],.022);
+  for(const x of [-.20,.20])fittings.beam(steel,[x,1.06,.08],[x,.88,.12],.022);
+  // Stowage: ammunition cans, a life-raft canister and fuel cans.
   for(const side of [-1,1]){
-    fittings.beam(steel,[side*.53,.47,1.75],[side*.53,1.39,1.97],.038);
-    fittings.beam(steel,[side*.53,1.39,1.97],[side*.42,1.55,2.0],.038);
+    for(const z of [.05,.38])block(olive,side*.58,.54,z,.20,.16,.30);
+    for(const z of [.05,.38])block(0x2f3529,side*.58,.625,z,.21,.012,.31);
+    fittings.beam(steel,[side*.66,.74,.70],[side*.66,.74,1.70],.022);
+    for(const z of [.70,1.70])fittings.beam(steel,[side*.66,.74,z],[side*.66,.62,z],.022);
   }
-  fittings.beam(steel,[-.42,1.55,2],[.42,1.55,2],.038);
-  fittings.beam(dark,[.36,1.55,2],[.40,2.17,2.015],.018);
-  fittings.add(round,bone,-.35,1.62,2,.049,.075,.049);
+  fittings.add(tube,0xd9d6c8,-.48,.62,1.62,.15,.36,.15,0,0,Math.PI/2);
+  for(const x of [-.66,-.30])fittings.add(tube,0x3a3f3a,x,.62,1.62,.155,.025,.155,0,0,Math.PI/2);
+  block(olive,.50,.61,1.62,.14,.30,.24);block(olive,.66,.61,1.62,.14,.30,.24);
+  // Gun pedestal with a steel deck ring and spent-brass bin.
+  fittings.add(tube,0x50595b,0,.47,1.12,.36,.03,.36);
+  fittings.add(tube,haze,0,.53,1.12,.20,.10,.20);
+  fittings.add(tube,black,0,1.055,1.12,.08,1.16,.08);
+  block(olive,.24,.63,1.10,.16,.12,.22);
+  // Twin black outboards on a transom bracket.
+  block(0x2a3132,0,.34,2.24,.86,.30,.24);
+  for(const side of [-1,1]){
+    const x=side*.30;
+    rubber.add(round,0x1f2526,x,.60,2.44,.19,.34,.24);
+    rubber.add(round,0x2d3435,x,.75,2.45,.185,.20,.235);
+    block(0x8e9493,x+side*.18,.66,2.45,.012,.04,.22);
+    block(0x2a3132,x,.11,2.47,.12,.58,.15,-.15);block(black,x,-.18,2.52,.26,.035,.22);
+  }
+  // Stern arch with the anchor light and a second whip.
+  for(const side of [-1,1]){
+    fittings.beam(haze,[side*.55,.47,1.86],[side*.52,1.42,2.02],.045);
+    fittings.beam(haze,[side*.52,1.42,2.02],[side*.40,1.56,2.04],.045);
+  }
+  fittings.beam(haze,[-.40,1.56,2.04],[.40,1.56,2.04],.045);
+  fittings.beam(black,[.34,1.56,2.04],[.38,2.30,2.06],.014);
+  fittings.add(round,0xece6cf,-.32,1.62,2.04,.042,.06,.042);
   const solid=fittings.mesh(root,material),soft=rubber.mesh(root,material);
   Object.assign(solid.userData,{impactSurface:'metal',target:id});Object.assign(soft.userData,{impactSurface:'solid',target:id});
   const decal=hullNumber(id);

@@ -58,7 +58,7 @@ export const beachStaffLooks={
 };
 
 // Dancers use the dedicated stage model in club-lucero-dancer.js.
-const dancer=(face,skin,hair,hair2,top,trim,extra)=>({face,skin,hair,hair2,top,trim,width:.95,height:1.03,swing:.8,dancer:true,...extra});
+const dancer=(face,skin,hair,hair2,top,trim,extra)=>({face,skin,hair,hair2,top,trim,width:1,height:1.01,swing:.8,dancer:true,...extra});
 export const cabaretLooks={
   'lucero-luz': dancer(10,0xc8896c,0x22140f,0x4a2a1c,0xb0123a,0xd9b25c,{waves:true,boots:true,gloves:true,boot:0x111014}),
   'lucero-vera': dancer(14,0xe0a48a,0xc79a5e,0xe6c98e,0xd9d3e4,0xe8cf86,{fringe:true,sole:0xf0c6d4}),

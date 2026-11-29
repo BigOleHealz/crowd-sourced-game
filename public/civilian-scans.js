@@ -6,6 +6,7 @@ import {CITY} from './world.js';
 
 // Rocketbox scans for people with a fixed role (see civilians/SOURCES.txt).
 export const policeScanModels={male:6,female:7};
+export const countyScanModels={male:25,female:7};
 export const athleteScanModels={swimMale:19,swimFemale:20,courtFemale:21,courtMale:22};
 export const roleScanModels={
   'bank-elena':8,'bank-andre':9,'bank-marta':10,'rival-marisol':11,'rival-della':12,
@@ -13,6 +14,9 @@ export const roleScanModels={
   'rival-mateus':13,'rival-simone':14,'rival-lucia':15,'rival-adele':16,'rival-kenji':17,'rival-victor':18,
   'hoops-maya':athleteScanModels.courtFemale,'hoops-nico':athleteScanModels.courtMale,
   'beach-marisol':23,
+  'lantern-dealer':8,
+  // Club Lucero dancers: Luz in a bikini on the main stage, Vera in cami, shorts and boots in the VIP.
+  'lucero-luz':athleteScanModels.swimFemale,'lucero-vera':24,
 };
 // Beach volleyball athletes follow volleyballLooks' profile order (maia, diego, rafi, ana, mei, jules, iman, santi).
 const volleyFemale=new Set([0,3,4,6]);
@@ -25,13 +29,14 @@ function volleyballScan(id){
 export function scanModelFor(state,city=CITY){
   if(state.lostParts && Object.keys(state.lostParts).length)return;
   if(state.officer){
-    if(!city || typeof state.id!=='string')return;
-    return patrolProfile(state.id).cut==='bun' ? policeScanModels.female : policeScanModels.male;
+    if(typeof state.id!=='string')return;
+    const models=city?policeScanModels:countyScanModels;
+    return patrolProfile(state.id).cut==='bun' ? models.female : models.male;
   }
   if(typeof state.id!=='string')return;
   const role=roleScanModels[state.id] ?? volleyballScan(state.id) ?? roleScanModels[state.lookId];
   if(role)return role;
-  // Club Lucero performers keep their stage models.
+  // Other venue staff keep their dressed rigs.
   if(state.venue)return;
   return civilianScanLooks[state.id]?.model ?? civilianScanLooks[state.lookId]?.model;
 }
