@@ -1,6 +1,6 @@
 import {infectedLook,poseInfected} from './zombie-view.js';
 import {poseBeachClub} from './beach-club-cast.js';
-import {poseCabaret} from './club-lucero.js';
+import {poseCabaret} from './club-lucero-dance.js';
 import {civilianLooks,beachStaffLooks,cabaretLooks} from './civilian-style.js';
 import {crewBoat} from './patrol-boats.js';
 import {Vector3} from 'three';
