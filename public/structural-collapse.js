@@ -3,9 +3,9 @@ import {housePieces} from './residential-falls.js';
 // in the renderer and server. Only the event, missing bays and age are sent.
 import {bandHeight,baysPerFloor,towerStride,towerCellBounds} from './tower-damage.js';
 import {casaSlabs} from './casa-luma.js';
-import {mareLoggiaRoof,mareParts} from './palazzo-mare.js';
+import {mareLoggiaRoof,mareParts,mareRoof} from './palazzo-mare.js';
 
-const estateSlabs=[casaSlabs,[...mareParts.filter(p=>p.kind==='slab'),mareLoggiaRoof]];
+const estateSlabs=[casaSlabs,[...mareParts.filter(p=>p.kind==='slab'),mareLoggiaRoof,mareRoof]];
 const gravity=15;
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 
@@ -77,7 +77,7 @@ export function collapsePlan(event,buildings){
       for(const side of [-1,1]){
         piece((west+east)/2+(across?side*w/4:0),(north+south)/2+(across?0:side*d/4),
           .8+plate.bottom,plate.h-plate.bottom,across?w/2:w,across?d:d/2,event.low,
-          .33+.09*(side+1)+.055*(top-event.low)+rand()*.08,'stone');
+          .33+.09*(side+1)+.055*(top-event.low)+rand()*.08,'stone',plate.color);
       }
     }
   }

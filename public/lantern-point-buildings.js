@@ -141,6 +141,7 @@ export function addLanternBuildings(scene,Batch,sky,refreshShadows){
   // Successive limestone terraces open south. The arcade is a real cut-out
   // profile: the pedestrian loggia has headroom between its individual columns.
   furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,glowCyl,
+    add:(g,c,x,y,z,sx,sy,sz,rx,ry,rz)=>main.add(g,c,x,floor+y,z,sx,sy,sz,rx,ry,rz),
     sill:(p,draw)=>sillStone.add(p.sillPaneId,()=>sillTrim.add(p.sillPaneId,draw)),pane:(x,y,z,width,height,across)=>
     panes.add(paneKey(x,floor+y,z),()=>glass.add(plane,0x839c98,x,floor+y,z,width,height,1,0,across?0:Math.PI/2))});
   function archRow(x,z,count,spacing,r,h,base,depth){
