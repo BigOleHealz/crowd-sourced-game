@@ -12,7 +12,7 @@ import {outpostOpenings} from './outpost-openings.js';
 import {breachedFloor} from './tower-damage.js';
 import {towerStories} from './tower-glass.js';
 import {furnishingSupported} from './estate-damage.js';
-import {bankSite,bankServiceParts,bankServiceDoors} from './bank-site.js';
+import {bankSite,bankServiceParts,bankServiceDoors,bankStaffLine,bankFront,vaultFrontV,vaultHalf} from './bank-site.js';
 import {stations,sandHeight} from './beach-layout.js';
 import {galleryPlans} from './gallery-lobbies.js';
 import {residentialProfile,furnishResidentialLevel,furnishRuralHome} from './residential-furnishing-layout.js';
@@ -260,13 +260,17 @@ function storyAt(p,y){if(!p?.levels.length || y<floorY-.001 || !Number.isFinite(
 export function furnishedFloorTop(b,x,z,pad,probe,doors,round=false){
   const p=byBuilding.get(b);
   if(!p || !Number.isFinite(probe) || !isInside(b,x,z,pad))return;
-  if(p.type==='bank' && probe<3.77 && (Math.abs(x-b.x)>=2.66 || z>b.z+2.25)){
+  if(p.type==='bank' && probe<3.77 && (Math.abs(x-b.x)>=2.66 || z>bankStaffLine)){
     // Walls meet the player's radius before their feet cross the threshold.
     // The office floor supports the centre of the capsule only.
     let top=isInside(b,x,z) ? .824 : -Infinity;
-    for(const s of bankServiceParts)if(probe>=s.bottom-.001 && isInside(s,x,z,pad))top=Math.max(top,s.bottom+s.h);
-    if(Math.abs(Math.abs(x-b.x)-2.57)<.11+pad && z<b.z+2.25+pad ||
-      Math.abs(x-b.x)<2.66+pad && Math.abs(z-(b.z+2.25-.073))<.075+pad)return 3.77;
+    for(const s of bankServiceParts){
+      // The vault door leaves the collision set once it swings open.
+      if(s.vaultDoor && doors?.bankVault)continue;
+      if(probe>=s.bottom-.001 && isInside(s,x,z,pad))top=Math.max(top,s.bottom+s.h);
+    }
+    if(Math.abs(Math.abs(x-b.x)-2.57)<.11+pad && z<bankStaffLine+pad ||
+      Math.abs(x-b.x)<2.66+pad && Math.abs(z-(bankStaffLine-.073))<.075+pad)return 3.77;
     return top;
   }
   if(p.type==='outpost'){
@@ -308,7 +312,8 @@ export function roomAtFeet(feet,doors){
       const l=resortLevelAt(feet.x,feet.y,feet.z);
       if(l)return {p,label:inside(supperDeck,feet.x,feet.z)?'Supper Club':arcadeDecks.some(r=>inside(r,feet.x,feet.z))?['Blackjack Court','Slot Gallery','Card Salon'][l.n]:l.n?l.name:casinoName,casinoStorey:l.n};
     }
-    if(p.type==='bank' && feet.y<3.77 && (Math.abs(feet.x-p.x)>2.66 || feet.z>p.z+2.25))return {p,label:'Biscayne Mutual · Offices'};
+    if(p.type==='bank' && feet.y<3.77 && Math.abs(feet.x-p.x)<vaultHalf && feet.z>bankFront+vaultFrontV)return {p,label:'Biscayne Mutual · Vault'};
+    if(p.type==='bank' && feet.y<3.77 && (Math.abs(feet.x-p.x)>2.66 || feet.z>bankStaffLine))return {p,label:'Biscayne Mutual · Offices'};
     if(p.type==='outpost' && feet.y>=p.b.base-.20 && feet.y<p.b.base+p.b.eave-.1 || p.type==='villa-lido' && feet.y<4.4)return {p,label:p.name};
   }
 }

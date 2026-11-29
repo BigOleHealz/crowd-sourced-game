@@ -115,7 +115,7 @@ if (redirectUrl && (redirectUrl.protocol !== 'https:' || redirectUrl.username ||
 }
 const zombies = CITY && process.env.GOY_THEFT_AUTO_MODE===zombieMode;
 const mode = CITY && (zombies || Object.hasOwn(modes,process.env.GOY_THEFT_AUTO_MODE)) ? process.env.GOY_THEFT_AUTO_MODE : null;
-const bank=CITY && !mode ? createBank() : null;
+const bank=CITY && !mode ? createBank({damage:(p,amount,tick)=>damageActor(p,amount,tick)}) : null;
 const marina=CITY && process.env.GOY_THEFT_AUTO_MODE===marinaMode ? createMarinaSprint() : null;
 const capacity = mode ? maxTeam*2 : 16;
 const step = 1 / 30;
@@ -152,6 +152,7 @@ function freshWorld(){
     });
     Object.defineProperty(w,'trading',{value:trading});
     w.market=trading.state;w.bank=bank.state;
+    Object.defineProperty(w,'bankMissile',{value:(point,tick)=>bank.missile(w,players,point,tick)});
     const volleyball=createVolleyball(canPlayVolleyball);
     Object.defineProperty(w,'volleyballActivity',{value:volleyball});
     w.volleyball=volleyball.state;
@@ -342,7 +343,7 @@ server.on('upgrade', (request, socket, head) => {
 
 function playerState(player) {
   const lock=lockStatus(player,ticks);
-  return { ...player.state,character:player.character,...(player.carShot && ticks-player.carShot.tick<18 && {carShot:player.carShot}),magazine:magazineView(player,ticks,sidearmCar(world,player.id)?sidearmSlot:player.weapon),...(player.fishing && {fishing:player.fishing}),...(player.spearfishing && {spearfishing:player.spearfishing}),...(player.holstered && {holstered:true}),...(player.meleeSwing && {meleeSwing:player.meleeSwing}),beachOrder:player.beachOrder,beachPose:player.beachPose,...(player.slotResult && {slotResult:player.slotResult}),...(player.resortStay && {resortStay:player.resortStay}),...(player.lastDive && ticks-player.lastDive.tick<180 && {lastDive:player.lastDive}),...(player.paradeCostume && {paradeCostume:true}),...(player.clubSince!=null && {clubSince:player.clubSince}),...(world.wanted && {wanted:world.wanted.view(player,ticks)}),use:world.survival?.phase!=='finished' && player.life.hp && !player.life.fall && !frozenPhase(world.match?.phase) && world.match?.phase!=='setup' ? nextUse(world,player.state,player.id) : null,...(marina && {race:marina.state(player)}),...(lock && {launcherLock:lock}), team:player.team, id: player.id, yaw: player.yaw, moving: player.moving,
+  return { ...player.state,character:player.character,...(player.carShot && ticks-player.carShot.tick<18 && {carShot:player.carShot}),magazine:magazineView(player,ticks,sidearmCar(world,player.id)?sidearmSlot:player.weapon),...(player.fishing && {fishing:player.fishing}),...(player.spearfishing && {spearfishing:player.spearfishing}),...(player.holstered && {holstered:true}),...(player.meleeSwing && {meleeSwing:player.meleeSwing}),beachOrder:player.beachOrder,beachPose:player.beachPose,...(player.slotResult && {slotResult:player.slotResult}),...(player.resortStay && {resortStay:player.resortStay}),...(player.lastDive && ticks-player.lastDive.tick<180 && {lastDive:player.lastDive}),...(player.paradeCostume && {paradeCostume:true}),...(player.loot && {loot:player.loot}),...(player.bagging!=null && {bagging:player.bagging}),...(player.clubSince!=null && {clubSince:player.clubSince}),...(world.wanted && {wanted:world.wanted.view(player,ticks)}),use:world.survival?.phase!=='finished' && player.life.hp && !player.life.fall && !frozenPhase(world.match?.phase) && world.match?.phase!=='setup' ? nextUse(world,player.state,player.id) : null,...(marina && {race:marina.state(player)}),...(lock && {launcherLock:lock}), team:player.team, id: player.id, yaw: player.yaw, moving: player.moving,
     sprint: player.sprint, score:player.score, ...(player.username && {username:player.username}), ack: player.ack, weapon: player.weapon, ...healthView(player, ticks) };
 }
 

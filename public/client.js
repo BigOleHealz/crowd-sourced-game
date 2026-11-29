@@ -18,6 +18,7 @@ import {buildingAction,doorIsOpen,roomAtFeet,ridingHotelShaft} from './building-
 import {marinaDecks} from './marina-docks.js';
 import {bankConversation,bankBulletin} from './bank-conversation.js';
 import {atBankDesk,bankPrompt} from './bank-rules.js';
+import {vaultPrompt,nearestDropOff} from './bank-vault.js';
 import {atMarketCounter} from './market-goods.js';
 import {marketPanel} from './market-panel.js';
 import {atBeachClub,barMenu,beachClubAction,beachClubLabel,pourTicks} from './beach-club.js';
@@ -236,6 +237,19 @@ let bankSeq=0,bankReceiptUntil=0;
 function teller(){
   return world?.bank && !vitals.use && canChangeStance(self) && atBankDesk(self) ? bankPrompt(world.bank,id) : null;
 }
+function vaultUse(){
+  return world?.bank?.vault && !vitals.use && canChangeStance(self) ? vaultPrompt(world.bank.vault,self,vitals) : null;
+}
+// A heist bag points the landmark guide at the nearest drop-off once.
+let guidedDrop=false;
+function guideHeist(){
+  const carrying=!!vitals.loot;
+  if(carrying && !guidedDrop && self){
+    const drop=nearestDropOff(self);
+    if(destinations.has(drop.name)){destinationsMenu.value=drop.name;destinationsMenu.onchange();}
+  }
+  guidedDrop=carrying;
+}
 function showBankReceipt(message){
   const receipt=byId('bank-receipt');
   receipt.textContent=message;
@@ -257,6 +271,11 @@ const bankDialog=bankConversation(byId('bank-dialog'),{
   enter:releaseLook,
   leave(){stopLook();lookPaused=false;canvas.classList.remove('look-paused');canvas.focus({preventScroll:true});},
   confirm(serial,pursuit){if(teller()?.action==='talk')bankAction('rob',serial,pursuit);}
+});
+const vaultDialog=bankConversation(byId('vault-dialog'),{
+  enter:releaseLook,
+  leave(){stopLook();lookPaused=false;canvas.classList.remove('look-paused');canvas.focus({preventScroll:true});},
+  confirm(serial,pursuit,action){if(vaultUse()?.action==='crack')bankAction(action,serial,pursuit);}
 });
 function openBag(){if(world?.market && canChangeStance(self) && !touchBlocked())market.open();}
 byId('wallet').onclick=openBag;
@@ -406,10 +425,10 @@ window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if(elevator.open){if(e.code==='Escape' || e.code==='KeyE'){e.preventDefault();if(!e.repeat)elevator.close();}return;}
   if(byId('casino-dialog').open)return;
-  if(bankDialog.open){
+  for(const dialog of [bankDialog,vaultDialog])if(dialog.open){
     if(e.code==='KeyE' || e.code==='Escape'){
       e.preventDefault();
-      if(!e.repeat)bankDialog.close();
+      if(!e.repeat)dialog.close();
     }
     return;
   }
@@ -584,6 +603,13 @@ function pressAction(code){
     if(bank){
       if(bank.action==='talk')bankDialog.show(world.bank.serial,!!vitals.wanted?.enabled);
       else if(bank.action==='collect')bankAction('collect',world.bank.serial);
+      return;
+    }
+    const heist=vaultUse();
+    if(heist?.action){
+      if(heist.action==='crack')vaultDialog.show(world.bank.serial,!!vitals.wanted?.enabled);
+      else if(heist.action==='grab')socket?.readyState===WebSocket.OPEN && socket.send(JSON.stringify({type:'bank',action:'grab',item:heist.item,seq:++bankSeq,serial:world.bank.serial}));
+      else bankAction(heist.action,world.bank.serial);
       return;
     }
     const beachAction=beachUse();
@@ -877,7 +903,7 @@ function connect() {
   socket.onclose = () => {
     lagDiagnostics?.event('disconnect');
     scoreboard.hidden=true;scorePlayers=[];
-    casino.close();elevator.close();byId('elevator-status').hidden=true;bankDialog.close();byId('bank-event').hidden=true;market.reset();bankSeq=bankReceiptUntil=0;byId('bank-receipt').hidden=true;
+    casino.close();elevator.close();byId('elevator-status').hidden=true;bankDialog.close();vaultDialog.close();byId('bank-event').hidden=true;market.reset();bankSeq=bankReceiptUntil=0;byId('bank-receipt').hidden=true;
     talk.close();
     damageEdges.reset();
     canvas.classList.remove('armed');
@@ -1214,7 +1240,10 @@ function updateEquipment(local) {
   if(talk.current && !speaker(talk.current))talk.close();
   const bank=teller();
   if(bankDialog.open && bank?.action!=='talk')bankDialog.close();
-  const bulletin=bankBulletin(world.bank,local,id),event=byId('bank-event');
+  const heist=!bank && vaultUse();
+  if(vaultDialog.open && heist?.action!=='crack')vaultDialog.close();
+  guideHeist();
+  const bulletin=bankBulletin(world.bank,local,id,vitals),event=byId('bank-event');
   if(event.textContent!==bulletin)event.textContent=bulletin;
   event.hidden=!bulletin;
   byId('bank-receipt').hidden=bankReceiptUntil<=performance.now();
@@ -1237,8 +1266,9 @@ function updateEquipment(local) {
   else if (vitals.dead && zombies) prompt.textContent = 'Clear the wave to bring fallen teammates back.';
     else if (vitals.dead) prompt.textContent = 'Returning to the trailhead…';
   else if(use && !(isDriving() || pilot || gunner))prompt.textContent='E  ·  '+use.label;
-  else if(bankDialog.open || market.current || talk.current)prompt.textContent='';
+  else if(bankDialog.open || vaultDialog.open || market.current || talk.current)prompt.textContent='';
   else if(bank)prompt.textContent=bank.action?'E  ·  '+bank.detail:bulletin?'':bank.detail;
+  else if(heist)prompt.textContent=heist.action?'E  ·  '+heist.detail:heist.detail;
   else if(safe)prompt.textContent=safeLabel?'E  ·  Loot estate safe':'Estate safe · Empty';
   else if(pickupLabel)prompt.textContent='E  ·  '+pickupLabel;
   else if(shop)prompt.textContent='E  ·  '+shopLabel+' · '+shop.name;
@@ -1297,7 +1327,7 @@ function updateEquipment(local) {
   const tableHint=tablePrompt(local);
   if(tableHint)prompt.textContent=world.casino.player==null?'E  ·  '+tableHint:tableHint;
   if(kind && kind!=='tank' && !vitals.dead && !touch.active) prompt.textContent += '  ·  '+seatChoices(world,kind,id);
-  const volleyballVisible=volleyball && !vitals.dead && !bankDialog.open && !market.current && !talk.current;
+  const volleyballVisible=volleyball && !vitals.dead && !bankDialog.open && !vaultDialog.open && !market.current && !talk.current;
   showVolleyScore(volleyballVisible?volleyball:null);
   if(volleyballVisible){
     const labels=[];
@@ -1323,7 +1353,7 @@ function updateEquipment(local) {
   if(touch.active){
     const role=board || diving?'diving':local.swimming?'swimming':basketball?'basketball':volleyball?.member?'volleyball':vitals.clubSince!=null?'seat':jetPilot()?'jet':pilot?'heli':gunner?'turret':inTank()?'tank':boat || atYachtHelm()?'helm':inEngine()?'engine':isDriving()?'car':local.ride?.kind==='board'?'skateboard':'foot';
     const active=!vitals.dead && !vitals.fall && !frozenPhase(world.match?.phase);
-    const useLabel=(world.casino?.player==null && tablePrompt(local)) || volleyball?.use || safeLabel || pickupLabel || (beachAction && beachHint(beachAction)) || clubUse || bank?.label || shopLabel || building?.label || (person?'Talk to '+conversations[person].name:touchUseLabel(use));
+    const useLabel=(world.casino?.player==null && tablePrompt(local)) || volleyball?.use || safeLabel || pickupLabel || (beachAction && beachHint(beachAction)) || clubUse || bank?.label || heist?.label || shopLabel || building?.label || (person?'Talk to '+conversations[person].name:touchUseLabel(use));
     const seat=kind && !jetKinds.includes(kind) && !['supercar','superyacht','tank'].includes(kind) && !myRoad()?.model
       ? [isHelicopterKind(kind)?'Pilot':boat?'Helm':'Driver','Gunner'] : null;
     const mount=seat && vehicleById(world,kind);
@@ -1331,7 +1361,7 @@ function updateEquipment(local) {
     touch.render(touchLayout({role,active,pistol,swapPistol:roadStation && hasMountedTool(roadStation),canRefuel,canSpear:spearReady(local),scuba:local.scuba,submerged:(local.swimDepth??0)>.06,jamBoard,fishAction:pier?fishingLabel(fish):null,canReload:magazine && magazine.rounds<magazine.capacity && magazine.reloadTicks==null,holsterLabel:gearAvailable?(manualHolster?'Draw':'Put away'):null,onBoard:!!board,canOpen:diving && diving.release==null,throwable:weapon===6,melee:!!meleeItems[weapon],cruiserLights:trafficCar?.patrol?!!trafficCar.emergencyLights:null,use:liftLabel || (dogTarget && !dogTarget.held?'Steal dog':useLabel),dogAction:dogTarget?(dogTarget.held?'Throw dog':'Kick dog'):null,occupancy,stance:canChangeStance(local)?(local.stance??'stand'):null,
       shoot:basketball && world.basketball.phase==='held' && world.basketball.players[world.basketball.turn]===id,canAim:canAim(),sighted:camera.sighted,jump:ladderLabel || (volleyball?.member?volleyball.action:local.ride?.kind==='bike'?(inSkatePark(local.x,local.z)?'Bunny hop':null):local.ride?'Ollie':local.climb || local.parachute==='open'?null:local.swimming?'Climb out':local.parachute==='packed'?'Deploy':'Jump'),
       sprint:touchSprint,seat,hook:world.heli.hook?.load,caseAction:!!mode,race:racing && !!drivenRoad(world,id),replay:world.mission?.stage==='complete'}));
-    if(!volleyball && !talk.current && active && !garage && !refuelSite)prompt.textContent=bank && !bank.action && !bulletin?bank.detail:(local.climb?'Pulling up…':local.parachute==='packed'?'Free fall':sharkNearby?'Shark approaching · swim to shallow water':local.swimming?'Swimming':'');
+    if(!volleyball && !talk.current && active && !garage && !refuelSite)prompt.textContent=bank && !bank.action && !bulletin?bank.detail:heist && !heist.action?heist.detail:(local.climb?'Pulling up…':local.parachute==='packed'?'Free fall':sharkNearby?'Shark approaching · swim to shallow water':local.swimming?'Swimming':'');
     if(dogInfo)prompt.textContent=dogInfo;
   }
   if(pier){
