@@ -56,9 +56,11 @@ function sandBarrier({x,z,w,d,top,bottom}) {
 }
 
 export const coastalStructureBarriers = [
-  {...sandBarrier(beachHut.canopy),woodMaterial:false},
-  ...beachHut.posts.map((post,i)=>({...sandBarrier(post),fireSite:'hut-post-'+i})),
-  ...beachHut.benches.map((bench,i)=>({...sandBarrier(bench),fireSite:'hut-bench-'+i})),
+  // The shelter burns down as one piece ('hut' in district-fire.js); once it
+  // has, beachWood.hut clears all of its collision and the view drops it.
+  {...sandBarrier(beachHut.canopy),woodMaterial:false,woodId:'hut',fireOnly:true},
+  ...beachHut.posts.map(post=>({...sandBarrier(post),fireSite:'hut',woodId:'hut',fireOnly:true})),
+  ...beachHut.benches.map(bench=>({...sandBarrier(bench),fireSite:'hut',woodId:'hut',fireOnly:true})),
 ];
 
 export function beachHutFloor(x,z,floor) {

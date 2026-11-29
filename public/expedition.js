@@ -5,7 +5,7 @@ import {immersedSurface} from './water-impact.js';
 import {hitMarineWildlife,marineContact} from './marine-contacts.js';
 import {arcadeMolotov,throwCapsule} from './arcade-molotov.js';
 import {flameProjector,fuelStop,stationContact} from './fire-sites.js';
-import {burnableContact,hitFireSite} from './district-fire.js';
+import {burnableContact,hitFireSite,igniteArea} from './district-fire.js';
 import {tankMuzzle} from './tank-layout.js';
 import {parkedTank,damageTank} from './tank.js';
 import {breachTower} from './tower-damage.js';
@@ -61,6 +61,8 @@ export function reportVehicleWreck(world,vehicle,source,surface,tick) {
   reportedWrecks.add(vehicle);
   const at={x:vehicle.x,y:vehicle.y+(surface==='water' ? .47 : .85),z:vehicle.z};
   world.shots.push({id:nextShotId++,weapon:vehicle.crushed?'vehicleCrush':'vehicleWreck',source,surface,from:at,to:at,tick});
+  // A burning wreck lights the wood around it.
+  if(!vehicle.crushed && surface!=='water')igniteArea(world.doors,at,3,tick);
 }
 
 export function newExpedition({civilianMarina=true}={}) {
@@ -463,7 +465,11 @@ function applyHit(world,{target,hitKind,to,blocked,headshot,hitPart,injuryPoint,
       }
       reportWaterHit(world,dog.id,dog,water,dog===target?to:null,!dog.hp,areaImpact,dog.size*.69,tick);
     }
-    if(areaImpact)blastPosts(world,center,3.1,lampHP,score?.team);
+    if(areaImpact){
+      blastPosts(world,center,3.1,lampHP,score?.team);
+      // Any explosion sets nearby wood alight (district-fire.js caps the count).
+      igniteArea(world.doors,center,3.5,tick,score?.team);
+    }
     for (const crystal of BREAKABLES) {
       if ((hitKind==='crystal' && crystal.id===target.id) || (areaImpact && withinBurst(center, { ...crystal, y: groundHeight(crystal.x, crystal.z) }, crystal.height / 2))) {
         world.hp[crystal.id] = Math.max(0, world.hp[crystal.id] - crystalDamage);

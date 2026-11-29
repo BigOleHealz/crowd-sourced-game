@@ -125,6 +125,7 @@ function shadeDeck(scene, hut) {
     new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
   shadow.position.set(hut.x,hut.deckY+.005,hut.z);
   scene.add(shadow);
+  return shadow;
 }
 
 function addBeachShelter(scene, timber, metal, box) {
@@ -160,7 +161,7 @@ function addBeachShelter(scene, timber, metal, box) {
     timber.add(box,0xeee1c8,x,canopy.bottom+.012,z+side*(canopy.d/2-.045),canopy.w,.16,.09);
   }
 
-  shadeDeck(scene,h);
+  const parts=[shadeDeck(scene,h)];
 
   const label=document.createElement('canvas');
   label.width=640;label.height=192;
@@ -176,8 +177,9 @@ function addBeachShelter(scene, timber, metal, box) {
     const panel=new THREE.Mesh(sign,coating);
     panel.position.set(x+side*(canopy.w/2+.021),canopy.bottom-.038,z);
     panel.rotation.y=side*Math.PI/2;
-    scene.add(panel);
+    scene.add(panel);parts.push(panel);
   }
+  return parts;
 }
 
 export function addHarborKeyStructures(scene,Batch,podiumTop) {
@@ -185,15 +187,20 @@ export function addHarborKeyStructures(scene,Batch,podiumTop) {
   const houses=new Batch(), timber=new Batch(), metal=new Batch();
   const panes=paneBatch(houses);
   addResidences(houses,panes,box,podiumTop);
-  addBeachShelter(scene,timber,metal,box);
+  const shelter=addBeachShelter(scene,timber,metal,box);
   const material=new THREE.MeshLambertMaterial({vertexColors:true});
   const mesh=houses.mesh(scene,material);mesh.userData.impactSurface='solid';
-  timber.mesh(scene,material).userData.impactSurface='wood';
-  metal.mesh(scene,material).userData.impactSurface='metal';
+  // The timber and metal batches hold only the shade pavilion, so the whole
+  // shelter can drop out once it has burned down (beachWood.hut).
+  const lumber=timber.mesh(scene,material);lumber.userData.impactSurface='wood';
+  const roof=metal.mesh(scene,material);roof.userData.impactSurface='metal';
+  shelter.push(lumber,roof);
   box.dispose();
   const updatePanes=panes.bind(mesh);
   let previous;
   return doors=>{
+    const standing=doors?.beachWood?.hut==null;
+    if(shelter[0].visible!==standing)for(const part of shelter)part.visible=standing;
     const key=(doors?.glassSeq??0)+'|'+glassSupportKey(doors);
     if(key===previous)return;
     previous=key;
