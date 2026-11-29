@@ -196,41 +196,49 @@ function launcher(b){
   for(const z of [-.461,-.476,-.491])axial(b,0x515a51,z,.139,.107,.006);
 }
 
+// Nozzle and igniter points in the projector's own frame. The stream and
+// the pilot flame are drawn from here by the scene.
+export const emberNozzle=[0,.095,-.562],emberPilot=[0,.066,-.574];
 function ember(b){
-  const paint=0xab5738, brass=0xb89a66;
+  const steel=0x5b6164,shield=0x34393b,soot=0x1d1b1a,brass=0xb3925d,red=0x8b2c22;
+  // Rear valve body, pistol grip and trigger, matching the carried hand pose.
   panel(b,black,[[.078,.060],[.009,.051],[.020,-.109],[.077,-.098]],.055);
-  panel(b,paint,[[.123,.046],[.137,.107],[.103,.155],[-.055,.167],[-.232,.132],[-.260,.096],[-.224,.045],[-.085,.025]],.115,.012);
-  for(const side of [-1,1]){
-    axial(b,0x657176,-.138,.099,.042,.260,side*.066);
-    axial(b,brass,-.226,.099,.045,.023,side*.066);
-    axial(b,black,-.032,.099,.045,.019,side*.066);
-    b.beam(black,[side*.070,.078,.059],[side*.084,-.025,-.030],.019);
-    b.beam(black,[side*.084,-.025,-.030],[side*.075,.026,-.175],.019);
+  b.add(box,0x3b4043,0,.098,.058,.054,.064,.094);
+  b.add(box,steel,0,.135,.058,.040,.012,.070);
+  b.add(cylinder,0xdcd8cb,0,.152,.074,.017,.006,.017);
+  b.add(cylinder,black,0,.150,.074,.020,.005,.020);
+  b.add(cylinder,brass,.036,.100,.040,.017,.018,.017,0,0,Math.PI/2);
+  b.add(box,red,-.030,.072,.030,.008,.020,.036);
+  b.beam(metal,[0,.050,.018],[0,.006,.030],.008);
+  b.beam(metal,[0,.060,-.006],[0,-.004,-.006],.007);
+  b.beam(metal,[0,-.004,-.006],[0,-.010,.045],.007);
+  // Armoured fuel hose drops from the valve toward the back-mounted tanks.
+  b.beam(rubber,[0,.072,.100],[.006,.012,.150],.022);
+  b.beam(rubber,[.006,.012,.150],[.016,-.085,.172],.022);
+  for(const y of [.064,.002])b.add(box,steel,y>.03?0:.006,y,y>.03?.108:.153,.028,.010,.028);
+  // Fuel tube under a perforated heat shield, with a clamped fore grip.
+  axial(b,steel,-.215,.095,.018,.60);
+  axial(b,shield,-.300,.095,.033,.300);
+  for(const z of [-.152,-.448])axial(b,metal,z,.095,.036,.012);
+  for(let row=0;row<6;row++)for(let n=0;n<8;n++){
+    const a=n*Math.PI/4+(row%2)*Math.PI/8,z=-.18-row*.045;
+    b.add(box,soot,Math.cos(a)*.033,.095+Math.sin(a)*.033,z,.010,.010,.016,0,0,a);
   }
-  // Enamel side pods, stencilled cheek plates and a broad scalloped cowl
-  // make the arcade tool readable from a few steps away.
-  for(const side of [-1,1]){
-    const x=side*.097;
-    b.add(box,paint,x,.112,-.116,.028,.119,.23);
-    b.add(box,0x2e4549,x+side*.017,.114,-.116,.007,.084,.19);
-    for(let i=0;i<4;i++)b.add(box,i===0?0xffc368:0xec9049,x+side*.023,.117,-.048-i*.03,.006,.047,.011,-.33);
-    b.beam(brass,[side*.114,.151,-.219],[side*.114,.163,-.054],.008);
-    b.beam(black,[side*.057,.149,.099],[side*.057,.228,.070],.020);
-    b.beam(metal,[side*.057,.228,.070],[side*.057,.228,-.106],.021);
-    b.beam(black,[side*.057,.228,-.106],[side*.057,.148,-.148],.020);
-  }
-  axial(b,metal,-.284,.095,.052,.145);
-  optic(b,black,[[-.304,.056],[-.354,.075],[-.429,.09],[-.451,.078],[-.451,.057],[-.395,.046]],.095);
-  for(const z of [-.327,-.349])axial(b,brass,z,.095,.065,.012);
-  for(let n=0;n<8;n++){
-    const a=n*Math.PI/4,x=Math.cos(a),y=Math.sin(a);
-    b.beam(n%2?metal:brass,[x*.075,.095+y*.075,-.365],[x*.089,.095+y*.089,-.430],.012);
-  }
-  axial(b,0x723d35,-.411,.095,.061,.010);
-  axial(b,0xf5a154,-.418,.095,.042,.005);
-  axial(b,0xffdc81,-.422,.095,.020,.005);
-  b.add(box,black,0,.229,.073,.126,.018,.024);
-  b.add(box,0xd49357,0,.225,-.105,.123,.021,.026);
+  axial(b,metal,-.205,.095,.037,.026);
+  b.beam(rubber,[0,.060,-.205],[0,-.060,-.188],.034,.040);
+  b.beam(black,[0,-.060,-.188],[0,-.072,-.186],.038,.044);
+  // Under-slung igniter cartridge and pilot jet beneath the muzzle.
+  axial(b,red,-.085,.030,.026,.130);
+  axial(b,steel,-.152,.030,.020,.010);
+  b.beam(metal,[0,.060,-.470],[0,.068,-.470],.012);
+  axial(b,0x474c4f,-.505,.066,.013,.090);
+  axial(b,brass,-.556,.066,.009,.022);
+  axial(b,soot,-.567,.066,.006,.004);
+  // Tapered nozzle, blackened at the lip by the burning fuel.
+  const cone=new THREE.CylinderGeometry(.031,.023,.052,16,1,true);
+  b.add(cone,0x6c6a66,0,.095,-.532,1,1,1,Math.PI/2);cone.dispose();
+  axial(b,soot,-.556,.095,.025,.010);
+  axial(b,0x0b0b0b,-.561,.095,.014,.004);
 }
 // In the eye-relief view the scene already uses the scoped camera FOV. Render
 // the near eyepiece around that image; the tube and mount belong to the carried view.

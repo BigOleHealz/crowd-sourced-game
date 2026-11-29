@@ -48,8 +48,15 @@ assert(gore.stats().wounds>=3,'stump cap stays on the shoulder');
 
 // A body leaves a growing pool once it has fallen.
 const decals=gore.stats().decals;
-step(1.2,{hp:0,maxHp:100,dead:true,y,lostParts:{leftArm:{}}});
-assert.equal(gore.stats().decals,decals+1,'one pool under the body');
+const corpse={hp:0,maxHp:100,dead:true,y,lostParts:{leftArm:{}}};
+// While the body is still sliding (a thrown ragdoll), no pool yet.
+for(let t=0;t<1.5;t+=1/60){rig.root.position.x+=.05;gore.trackActor(rig,corpse,null);gore.update(1/60,camera,null);}
+assert.equal(gore.stats().decals,decals,'no pool while the body moves');
+step(.6,corpse);
+assert.equal(gore.stats().decals,decals+1,'one pool once the body rests');
+const poolX=new THREE.Vector3().setFromMatrixPosition((()=>{const m=new THREE.Matrix4();gore.meshes.decals.getMatrixAt((gore.stats().decals-1)%GORE_LIMITS.decals,m);return m;})()).x;
+assert(Math.abs(poolX-rig.root.position.x)<.3,'pool lands where the body stopped');
+rig.root.position.x=x;
 step(1,{hp:0,maxHp:100,dead:true,y,lostParts:{leftArm:{}}});
 assert.equal(gore.stats().decals,decals+1,'only one pool per death');
 
@@ -74,3 +81,17 @@ assert.equal(gore.stats().drops,0,'out-of-range hits cost nothing');
 
 gore.forget(rig);
 console.log('gore view ok');
+
+// A killing headshot bursts the skull: brain and bone chunks plus brain-flecked stains.
+{
+  const g=goreView(new THREE.Scene(),{random:seeded(3)});
+  g.hit({part:'headPop',point:{x,y:y+1.69,z},from:{x,y:y+1.7,z:z+6}});
+  g.update(1/60,camera,null);
+  assert(g.stats().drops>=50,'head explosion throws lots of matter');
+  for(let t=0;t<3;t+=1/60)g.update(1/60,camera,null);
+  const kinds=g.meshes.decals.geometry.attributes.stamp;
+  let brainStains=0;
+  for(let i=0;i<g.stats().decals;i++)if(kinds.getW(i)>=10)brainStains++;
+  assert(brainStains>=4,'brain matter stains the ground');
+  assert(g.stats().drops<=GORE_LIMITS.drops);
+}

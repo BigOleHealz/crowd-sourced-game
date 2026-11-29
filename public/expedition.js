@@ -471,7 +471,14 @@ function applyHit(world,{target,hitKind,to,blocked,headshot,hitPart,injuryPoint,
       if (actor === target || (areaImpact && withinBurst(center, actor.state, Math.max(.25,.9-stanceDrop(actor.state))))) {
         const priorHP=actor.life.hp;
         const water=immersedSurface(actor.state,world.doors);
-        const defeated=damageActor(actor,actor===target && headshot ? headshotDamage : damage,tick,direction);
+        let impact;
+        if(areaImpact){
+          // Throw outward from the blast centre, harder and higher up close.
+          const ox=actor.state.x-center.x,oz=actor.state.z-center.z,d=Math.hypot(ox,oz),near=Math.max(.35,1-d/3.5);
+          const push=(5+9*near)/Math.max(.2,d);
+          impact={kind:'blast',x:center.x,y:center.y,z:center.z,dx:d>.05?ox*push:(direction?.x??0)*5,dz:d>.05?oz*push:(direction?.z??0)*5,dy:3+6*near};
+        }else if(actor===target)impact={kind:source==='melee'?'melee':'shot',part:headshot?'head':hitPart,...(injuryPoint??to)};
+        const defeated=damageActor(actor,actor===target && headshot ? headshotDamage : damage,tick,direction,impact);
         if(defeated && areaImpact){
           actor.life.deathKind='blast';blastRemains(actor.state,.7,.95);
         }
