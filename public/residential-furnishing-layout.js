@@ -1,4 +1,5 @@
 import {hasApartmentBalconies} from './tower-glass.js';
+import {floorProgram,towerFloorRoles,towerFloorProfile,fillTowerRoom,towerPalettes} from './tower-floor-layout.js';
 
 const profiles={
   blue:{timber:0xcab497,stone:0xf6ead8,cloth:0xf1e4cc,accent:0x547e83,trim:0xb09b72,rug:0x8faaa2,art:'compass'},
@@ -19,7 +20,8 @@ export function residentialProfile(plan){
   if(plan.type==='outpost' && !b.garage)return profiles[plan.id===0?'lodge':'cabin'];
   if(b.housing && b.facade===1)return profiles.city;
   if(b.resortWing)return profiles[b.towerId===12?'city':'deco'];
-  if(b.housing && hasApartmentBalconies(b.facade) && plan.name!=='Hotel Maravela')return profiles[b.facade===0?'city':'deco'];
+  if(plan.name==='Hotel Maravela')return towerPalettes.hotel;
+  if(b.housing && hasApartmentBalconies(b.facade))return profiles[b.facade===0?'city':'deco'];
 }
 
 const fixture=(kind,x,y,z,w,h,d,yaw,solid)=>({kind,x,y,z,w,h,d,yaw,solid});
@@ -96,9 +98,39 @@ function furnishRoom(level,r,role){
   return objects;
 }
 
+function random(seed){
+  return ()=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  };
+}
+
+// Tower storeys: a program per floor (offices low in the glass towers, hotel
+// suites in Maravela, flats elsewhere), a seeded room arrangement, and extra
+// pieces out to the end walls and window corners.
+function furnishTowerLevel(level,base){
+  const {rooms,p,y}=level,rand=random(p.id*7919+level.n*131+17);
+  const program=floorProgram(level),roles=towerFloorRoles(level,program,rand);
+  const profile=towerFloorProfile(base,level,program,rand);
+  const finishRise=p.b.facade===0?.045:0;
+  const objects=rooms.flatMap((room,i)=>{
+    const role=roles[i];
+    let items;
+    if(['lounge','dining','bedroom','study'].includes(role))items=furnishRoom(level,room,role);
+    else{
+      const side=Math.sign(room.x-p.x);
+      items=[fixture('carpet',room.x,y+finishRise,room.z,room.d-.13,.008,room.w-.12,-side*Math.PI/2,false)];
+    }
+    fillTowerRoom(level,room,role,items,fixture,rand);
+    return items;
+  });
+  return {...layout(profile,objects),program,roles};
+}
+
 export function furnishResidentialLevel(level){
   const {rooms,p}=level,profile=residentialProfile(p);
   if(!profile)return;
+  if(!p.home && p.b.towerId!=null)return furnishTowerLevel(level,profile);
   const roles=rooms.length===2?['lounge','bedroom']:['lounge','dining','bedroom','study'];
   return layout(profile,rooms.flatMap((room,i)=>furnishRoom(level,room,roles[i])));
 }

@@ -9,17 +9,23 @@ import {towerStride} from './tower-damage.js';
 // Use the same floor plans and furniture positions as walking collision.
 export function windowRoomView(scene,Batch,plans){
   const cube=new THREE.BoxGeometry(),material=new THREE.MeshLambertMaterial({vertexColors:true});
+  const glowMaterial=new THREE.MeshBasicMaterial({vertexColors:true});
   const shade=new THREE.CylinderGeometry(.33,.5,1,8),foliage=new THREE.IcosahedronGeometry(.5);
   const floors=new Map(),opaqueBuildings=[];
   for(const p of plans){
     if(!p.levels.length || !(p.b.housing || p.b.finish))continue;
     const batch=new Batch(),ranges=paneBatch(batch);
+    // Lamps, screens and ceiling panels draw unlit in one extra mesh, so lit
+    // rooms read through the glass at night.
+    const glowBatch=new Batch(),glowRanges=paneBatch(glowBatch);
+    let lit=[];
     const box=(color,x,y,z,w,h,d,yaw=0)=>batch.add(cube,color,x,y,z,w,h,d,0,yaw);
-    for(const l of p.levels)ranges.add(l.n,()=>{
+    for(const l of p.levels){ranges.add(l.n,()=>{
       const {y,height,residential}=l,profile=residential?.profile;
+      const carpeted=residential?.program==='office' || residential?.program==='hotel';
       const footprint={x:p.x,z:p.z,w:p.w-.40,d:p.d-.40};
       for(const r of outsideWell(footprint,p.stair??p.shaft)){
-        box(profile?.timber??0xb39875,r.x,y-.04,r.z,r.w,.08,r.d);
+        box(carpeted?profile.rug:profile?.timber??0xb39875,r.x,y-.04,r.z,r.w,.08,r.d);
         box(0xe2d7c3,r.x,y-.10,r.z,r.w,.04,r.d);
       }
       // Every next slab also serves as the ceiling of the storey below.
@@ -34,8 +40,10 @@ export function windowRoomView(scene,Batch,plans){
         const {kind,x,z,w,h,d,yaw}=f,c=Math.cos(yaw),s=Math.sin(yaw);
         const part=(color,u,dy,v,width,tall,depth)=>
           box(color,x+c*u+s*v,f.y+dy,z-s*u+c*v,width,tall,depth,yaw);
+        const glow=(color,u,dy,v,width,tall,depth)=>
+          lit.push([color,x+c*u+s*v,f.y+dy,z-s*u+c*v,width,tall,depth,yaw]);
         const {timber,cloth,accent,stone,trim,rug}=profile;
-        if(kind==='sofa' || kind==='chair'){
+        if(kind==='sofa' || kind==='chair' || kind==='armchair'){
           part(timber,0,.20,0,w*.87,.27,d*.82);
           part(cloth,0,.42,0,w,.22,d);
           part(accent,0,(h+.47)/2,-d*.38,w,h-.47,d*.22);
@@ -61,11 +69,40 @@ export function windowRoomView(scene,Batch,plans){
         }else if(kind==='pendant'){
           part(trim,0,h*.75,0,.035,h*.50,.035);
           batch.add(shade,stone,x,f.y+h*.32,z,w,h*.53,d);
-        }else if(kind==='rug'){
+          glow(0xffe7bb,0,.02,0,w*.8,.02,w*.8);
+        }else if(kind==='rug' || kind==='carpet'){
           part(rug,0,h*.50,0,w,h,d);
+        }else if(kind==='floorLamp'){
+          part(trim,0,h*.45,0,.04,h*.9,.04);
+          glow(0xffe2ad,0,h-.15,0,w,.3,d);
+        }else if(kind==='tv' || kind==='monitor'){
+          part(0x1d1f22,0,h/2,0,w,h,d);
+          glow(kind==='tv'?0x34506b:0x4a6a88,0,h/2,d/2+.004,w-.04,h-.04,.006);
+        }else if(kind==='lightPanel'){
+          glow(0xfff4dd,0,h/2,0,w,h,d);
+        }else if(kind==='officeDesk' || kind==='meetingTable'){
+          part(0x8d8f91,0,h*.45,0,w*.9,h*.9,.05);
+          part(kind==='officeDesk'?stone:timber,0,h-.02,0,w,.04,d);
+          if(kind==='officeDesk')part(accent,0,h+.2,0,w-.06,.4,.04);
+        }else if(kind==='officeChair'){
+          part(cloth,0,.47,0,w,.1,d);
+          part(cloth,0,.78,-d*.4,w*.92,.5,.1);
+        }else if(kind==='fridge'){
+          part(0xd7d9d8,0,h/2,0,w,h,d);
+        }else if(['counter','island','media','dresser','cabinet','cabinets','wardrobe'].includes(kind)){
+          part(timber,0,h/2,0,w,h,d);
+          part(['counter','island'].includes(kind)?stone:trim,0,h-.02,d*.02,w+.01,.04,d+.01);
+        }else if(kind==='sideTable' || kind==='stool' || kind==='bench' || kind==='luggage'){
+          part(kind==='bench'?accent:timber,0,h/2,0,w,h,d);
+        }else if(kind==='mirror'){
+          part(trim,0,h/2,0,w,h,d);
         }
       }
     });
+    glowRanges.add(l.n,()=>{
+      for(const [color,x,y,z,w,h,d,yaw] of lit)glowBatch.add(cube,color,x,y,z,w,h,d,0,yaw);
+      lit=[];
+    });}
     // The two small gable panes look into the roof space above the upper flat.
     if(p.b.finish && p.b.rise){
       const y=p.b.base+p.b.eave,rise=p.b.rise;
@@ -78,7 +115,10 @@ export function windowRoomView(scene,Batch,plans){
     const mesh=batch.mesh(scene,material,false);
     mesh.name=p.name+' · window rooms';mesh.userData.interiorFixtures=true;
     mesh.userData.breachInterior=true;
-    const show=ranges.bind(mesh);
+    const glowMesh=glowBatch.mesh(mesh,glowMaterial,false);
+    const showRooms=ranges.bind(mesh),showGlow=glowMesh?glowRanges.bind(glowMesh):()=>{};
+    if(glowMesh){glowMesh.name=p.name+' · window lights';glowMesh.userData.interiorFixtures=glowMesh.userData.breachInterior=true;}
+    const show=hidden=>{showRooms(hidden);showGlow(hidden);};
     for(const l of p.levels)floors.set(l,show);
     if(p.b.facade!==1){
       // Apartment and gable panes have an opaque finish. Draw their real

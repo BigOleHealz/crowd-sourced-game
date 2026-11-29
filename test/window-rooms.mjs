@@ -16,10 +16,12 @@ class BoxBatch{
     const base=this.indices.length;
     this.indices.push(base,base+1,base+2);
   }
-  mesh(scene){
+  mesh(parent){
+    if(!this.indices.length)return;
     const index={array:Uint32Array.from(this.indices)};
-    const mesh={geometry:{index},boxes:this.boxes,userData:{},visible:true};
-    scene.push(mesh);return mesh;
+    const mesh={geometry:{index},boxes:this.boxes,userData:{},visible:true,children:[]};
+    if(Array.isArray(parent))parent.push(mesh);else parent.children.push(mesh);
+    return mesh;
   }
 }
 const scene=[],update=windowRoomView(scene,BoxBatch,interiorPlans),doors={};
@@ -32,6 +34,8 @@ for(const tower of towerGlassIndex(MAP.buildings)){
   const {b}=tower,p=interiorPlans.find(p=>p.b===b);
   const m=scene.find(m=>m.name.startsWith(p.name+' ·'));
   assert(m,p.name+' exterior rooms');
+  const lights=m.children[0];
+  assert(lights?.boxes.length,p.name+' lamps and screens glow through the glass');
   const upper=tower.levels.flat().filter(s=>s.facade || b.finish);
   for(const s of upper){
     const level=p.levels[b.finish?0:Math.floor(((s.top+s.bottom)/2-tower.start)/tower.story)];
@@ -56,6 +60,8 @@ for(const tower of towerGlassIndex(MAP.buildings)){
   assert(part>=0 && drawn(m,part));
   update(level,world.doors);
   assert(!drawn(m,part),p.name+' detail takes over the occupied floor');
+  const glowAt=lights.boxes.findIndex(q=>Math.abs(q.y-level.y)<level.height);
+  if(glowAt>=0)assert(!drawn(lights,glowAt),p.name+' lit fixtures hand over with the floor');
   update(undefined,world.doors);
   assert(drawn(m,part),'exiting restores remote geometry even after pane loss');
   update(undefined,doors);
