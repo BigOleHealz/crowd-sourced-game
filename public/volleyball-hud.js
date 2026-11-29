@@ -2,6 +2,11 @@ import {courtTally,setScoreText} from './court-tally.js';
 import {canServeVolleyball,courtSide,nearbyVolleyballCourt,slotSide,spikeWindup,volleyballMember,volleyballRallyContact,
   volleyballTeams} from './volleyball-court.js';
 
+// The side one point from taking the game, or -1.
+export function gamePoint([a,b]){
+  for(const [side,us,them] of [[0,a,b],[1,b,a]])if(us+1>=11 && (us+1-them>=2 || us+1>=15))return side;
+  return -1;
+}
 const rallyActions={return:'Return',dig:'Dig',spike:'Spike'};
 
 export function volleyballHud(world,feet,id,available){
@@ -20,8 +25,11 @@ export function volleyballHud(world,feet,id,available){
   const {court,side,slot}=member;
   const result={...courtInfo,member:true,use:'Leave volleyball',detail:'Your team · '+volleyballTeams[side].name};
   if(game.phase==='interrupted')result.detail='Waiting for players to return';
-  else if(game.phase==='game')result.detail=volleyballTeams[game.winner].name+' wins the game';
-  else if(game.phase==='point')result.detail=game.reason+' · Point '+volleyballTeams[game.winner].name;
+  else if(game.phase==='game'){
+    result.detail=(game.winner===side?'You win ':volleyballTeams[game.winner].name+' wins ')+
+      game.score[game.winner]+'–'+game.score[1-game.winner]+(game.winner===side && game.prize?' · +$'+game.prize:'');
+  }
+  else if(game.phase==='point')result.detail=(game.callout?game.callout+'! ':'')+game.reason+' · Point '+volleyballTeams[game.winner].name;
   else if(game.phase==='serve'){
     if(game.server!==slot)result.detail=slotSide(game.server)===side?'Teammate serving':'Other team serving';
     else{
@@ -42,7 +50,9 @@ export function volleyballHud(world,feet,id,available){
       if(contact)result.detail=result.action+' now';
       else result.detail=courtSide(court,feet.z)!==side?'Return to your half':'Watch the landing marker';
     }else result.detail='Ball across the net';
+    if(game.hits>=3)result.detail+=' · Rally '+game.hits;
   }
+  if(game.phase==='serve' && gamePoint(game.score)>=0)result.detail='Game point · '+result.detail;
   return result;
 }
 
@@ -56,6 +66,8 @@ export function volleyballScoreboard(panel){
     const awarded=game.phase==='game' || game.phase==='point';
     tally(game.score,side,awarded?game.winner:game.phase==='serve'?slotSide(game.server):-1,
       game.phase==='game'?'Winner':awarded?'Point':'Serve');
-    setScoreText(detail,status.detail || (game.phase==='rally'?'Rally in play':'First to 11 · Win by 2 · Cap 15'));
+    setScoreText(detail,status.detail || (game.phase==='rally'?'Rally in play'+(game.hits>=3?' · '+game.hits+' touches':''):
+      game.phase==='point' && game.callout?game.callout+'!':
+      gamePoint(game.score)>=0?'Game point '+volleyballTeams[gamePoint(game.score)].name:'First to 11 · Win by 2 · Cap 15'));
   };
 }
