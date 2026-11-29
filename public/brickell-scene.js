@@ -246,6 +246,6 @@ export function cityStreets(scene,renderer,Batch,panorama) {
     updateGallery(doors,bankVisual);
     debris.update(dt);
     updateCourts(doors,dt,local,remotes);
-    updateBeachClub(local,remotes,tick);
+    updateBeachClub(local,remotes,tick,doors);
   };
 }
