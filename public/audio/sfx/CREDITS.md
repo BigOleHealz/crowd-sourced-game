@@ -1,0 +1,78 @@
+# Recorded sound effects
+
+Every recording in this folder comes from [Freesound](https://freesound.org) and carries the [CC0 1.0 public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/), so attribution is not required. We credit the recordists anyway. Files were fetched through the LAION Freesound mirror, then trimmed, mixed to mono, high-passed, level-matched, looped with crossfades where they repeat, and encoded as Opus. The `*-far` gunshot and explosion takes are derived from the close takes listed here (air-absorption filtering plus a long outdoor tail); they add no new source material.
+
+`public/sound-manifest.js` maps each game sound to its files. Categories load lazily the first time a sound in them plays, and the synthesized sound plays until then or if a file fails to load.
+
+## Weapons and explosions (`weapons/`)
+
+| Recording | Recordist |
+| --- | --- |
+| [ZM 014A S01](https://freesound.org/people/_Linus_Sebastian/sounds/493628/) | _Linus_Sebastian |
+| [ZM 014A S02](https://freesound.org/people/_Linus_Sebastian/sounds/493627/) | _Linus_Sebastian |
+| [ZM 014A S03](https://freesound.org/people/_Linus_Sebastian/sounds/493626/) | _Linus_Sebastian |
+| [ZM 014A S04](https://freesound.org/people/_Linus_Sebastian/sounds/493625/) | _Linus_Sebastian |
+| [ZM 014A S05](https://freesound.org/people/_Linus_Sebastian/sounds/493632/) | _Linus_Sebastian |
+| [ZM 014A S06](https://freesound.org/people/_Linus_Sebastian/sounds/493631/) | _Linus_Sebastian |
+| [ZM 017A S01](https://freesound.org/people/_Linus_Sebastian/sounds/492312/) | _Linus_Sebastian |
+| [ZM 017A S02](https://freesound.org/people/_Linus_Sebastian/sounds/492311/) | _Linus_Sebastian |
+| [ZM 017A S03](https://freesound.org/people/_Linus_Sebastian/sounds/492310/) | _Linus_Sebastian |
+| [ZM 017A S04](https://freesound.org/people/_Linus_Sebastian/sounds/492309/) | _Linus_Sebastian |
+| [ZM 017A S05](https://freesound.org/people/_Linus_Sebastian/sounds/492316/) | _Linus_Sebastian |
+| [ZM 017A S06](https://freesound.org/people/_Linus_Sebastian/sounds/492315/) | _Linus_Sebastian |
+| [Sniper Rifle Firing Shot (1)](https://freesound.org/people/FilmmakersManual/sounds/522429/) | FilmmakersManual |
+| [Sniper Rifle Firing (3)](https://freesound.org/people/FilmmakersManual/sounds/522259/) | FilmmakersManual |
+| [Sniper Rifle Firing (2)](https://freesound.org/people/FilmmakersManual/sounds/522260/) | FilmmakersManual |
+| [Sniper Rifle Firing Shot (4)](https://freesound.org/people/FilmmakersManual/sounds/522359/) | FilmmakersManual |
+| [Heavy Machine Gun (](https://freesound.org/people/FilmmakersManual/sounds/522464/) | FilmmakersManual |
+| [Heavy Machine Gun (](https://freesound.org/people/FilmmakersManual/sounds/522465/) | FilmmakersManual |
+| [Heavy Machine Gun (](https://freesound.org/people/FilmmakersManual/sounds/522441/) | FilmmakersManual |
+| [MiniGun Shooting (Awesome Sound)](https://freesound.org/people/Steelskull/sounds/153492/) | Steelskull |
+| [rpg launcher  three shots](https://freesound.org/people/klangfabrik/sounds/249298/) | klangfabrik |
+| [BGM 71 TOW Missile Launch 1 (less echo)](https://freesound.org/people/qubodup/sounds/67542/) | qubodup |
+| [Launching/Shooting Propelled Grenade](https://freesound.org/people/qubodup/sounds/162361/) | qubodup |
+
+## Bullet impacts, ricochets and metal hits (`impacts/`, explosions in `weapons/`)
+
+| Recording | Recordist |
+| --- | --- |
+| [Grenade Explosion SFX (medium-sized, meaty, realistic)](https://freesound.org/people/unfa/sounds/609587/) | unfa |
+| [Cannon explosion sound 2](https://freesound.org/people/SamsterBirdies/sounds/621001/) | SamsterBirdies |
+| [large explosion 2](https://freesound.org/people/V-ktor/sounds/482992/) | V-ktor |
+| [explosion07](https://freesound.org/people/V-ktor/sounds/434428/) | V-ktor |
+| [m67 fragmentation grenade explosion 4](https://freesound.org/people/qubodup/sounds/67474/) | qubodup |
+| [Explosion gMPnaYlErS0](https://freesound.org/people/qubodup/sounds/174281/) | qubodup |
+| [Huge explosion](https://freesound.org/people/SamsterBirdies/sounds/591998/) | SamsterBirdies |
+| [Explosion&Debris Short Stereo](https://freesound.org/people/Nox_Sound/sounds/560510/) | Nox_Sound |
+| [R30-01-Large Explosions with Debris](https://freesound.org/people/craigsmith/sounds/483292/) | craigsmith |
+| [Bullet - Concrete Hit (3)](https://freesound.org/people/FilmmakersManual/sounds/522402/) | FilmmakersManual |
+| [Bullet - Concrete Hit (4)](https://freesound.org/people/FilmmakersManual/sounds/522401/) | FilmmakersManual |
+| [Bullet - Concrete Hit (1)](https://freesound.org/people/FilmmakersManual/sounds/522400/) | FilmmakersManual |
+| [Bullet - Dirt Hit (6)](https://freesound.org/people/FilmmakersManual/sounds/522389/) | FilmmakersManual |
+| [Bullet - Dirt Hit (5)](https://freesound.org/people/FilmmakersManual/sounds/522390/) | FilmmakersManual |
+| [Bullet Hit - Dirt (8)](https://freesound.org/people/FilmmakersManual/sounds/522277/) | FilmmakersManual |
+| [Bullet - Metal Hit (1)](https://freesound.org/people/FilmmakersManual/sounds/522510/) | FilmmakersManual |
+| [Bullet - Metal Hit (3)](https://freesound.org/people/FilmmakersManual/sounds/522507/) | FilmmakersManual |
+| [Bullet - Metal Hit (2)](https://freesound.org/people/FilmmakersManual/sounds/522506/) | FilmmakersManual |
+| [Bullet - Metal Hit (4)](https://freesound.org/people/FilmmakersManual/sounds/522509/) | FilmmakersManual |
+| [Bullet Hit - Body (2)](https://freesound.org/people/FilmmakersManual/sounds/522316/) | FilmmakersManual |
+| [Bullet Hit - Body - 4](https://freesound.org/people/FilmmakersManual/sounds/522308/) | FilmmakersManual |
+| [Bullet - Hit Body  (1)](https://freesound.org/people/FilmmakersManual/sounds/522505/) | FilmmakersManual |
+| [Bullet - Hit Body (7)](https://freesound.org/people/FilmmakersManual/sounds/522502/) | FilmmakersManual |
+| [Bullet Hit - Glass (4)](https://freesound.org/people/FilmmakersManual/sounds/522310/) | FilmmakersManual |
+| [Bullet Hit - Glass (2)](https://freesound.org/people/FilmmakersManual/sounds/522268/) | FilmmakersManual |
+| [Bullet Hit - Glass (3)](https://freesound.org/people/FilmmakersManual/sounds/522269/) | FilmmakersManual |
+| [Bullet - Ricochet (2)](https://freesound.org/people/FilmmakersManual/sounds/522553/) | FilmmakersManual |
+| [Bullet - Ricochet (1)](https://freesound.org/people/FilmmakersManual/sounds/522551/) | FilmmakersManual |
+| [Bullet - Ricochet (3)](https://freesound.org/people/FilmmakersManual/sounds/522552/) | FilmmakersManual |
+| [Bullet Ricochet 1 2](https://freesound.org/people/Joao_Janz/sounds/478340/) | Joao_Janz |
+| [Bullet Ricochet 1 4](https://freesound.org/people/Joao_Janz/sounds/478344/) | Joao_Janz |
+| [Metal Pipe Hit 1 2](https://freesound.org/people/Joao_Janz/sounds/478676/) | Joao_Janz |
+| [Metal Pipe Hit 1 3](https://freesound.org/people/Joao_Janz/sounds/478675/) | Joao_Janz |
+| [Metal Pipe Hit 1 1](https://freesound.org/people/Joao_Janz/sounds/478677/) | Joao_Janz |
+| [Metal Pipe Hit 1 4](https://freesound.org/people/Joao_Janz/sounds/478680/) | Joao_Janz |
+| [Metal Pipe Hit 1 5](https://freesound.org/people/Joao_Janz/sounds/478679/) | Joao_Janz |
+| [006](https://freesound.org/people/gevaroy/sounds/173576/) | gevaroy |
+| [027](https://freesound.org/people/gevaroy/sounds/173618/) | gevaroy |
+| [030-01](https://freesound.org/people/gevaroy/sounds/173623/) | gevaroy |
+| [020](https://freesound.org/people/gevaroy/sounds/173592/) | gevaroy |

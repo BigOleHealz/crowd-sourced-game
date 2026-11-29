@@ -35,7 +35,8 @@ export function breakRoadObstacle(world,vehicle,object,vx,vz,incoming,team){
     }
   }
   const wood=object.woodId;
-  if(wood!=null && !doors.beachWood?.[wood] && (tracks || incoming>(String(wood).startsWith('sign-')?1.1:2.5))){
+  // fireOnly wood (the shade pavilion) only comes down by burning.
+  if(wood!=null && !object.fireOnly && !doors.beachWood?.[wood] && (tracks || incoming>(String(wood).startsWith('sign-')?1.1:2.5))){
     (doors.beachWood??={})[wood]=Math.round(Math.atan2(vx,vz)*1000)||1;
     if(String(wood).startsWith('club-'))settleBeachClub(doors,doors.beachWood[wood]);
     noteWallBreak(doors,'wood',object.x,vehicle.y+.7,object.z);
