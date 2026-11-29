@@ -3,6 +3,9 @@ import {sinkingHull} from './sinking-hull.js';
 import * as THREE from 'three';
 import {gunfireAlarm} from './bystander-cover.js';
 import {wakeTrail} from './boat-wake-view.js';
+import {hullStrips} from './hull-skin.js';
+import {hullFoam} from './hull-waterline-view.js';
+import {MAP} from './world.js';
 
 const ivory=0xece8db,bronze=0xb3a17b,chrome=0xb8c4c3,teak=0xa97b54,onyx=0x262d31;
 const styles=[
@@ -112,11 +115,10 @@ function yacht(scene,Batch,boat,shared){
     [-4.1,2.48,1.41],[-1.9,2.69,1.32],[1,2.75,1.32],[4,2.73,1.32],[6.9,2.59,1.32],[8.32,2.39,1.30]];
   const rows=stations.map(([z,w,h])=>[[-w,h,z],[-w*.985,.42,z],[-w*.955,.16,z],[-w*.91,.068,z],
     [-w*.66,-.47,z],[0,-.94,z],[w*.66,-.47,z],[w*.91,.068,z],[w*.955,.16,z],[w*.985,.42,z],[w,h,z]]);
+  hullStrips(hull,rows,[...Array.from({length:10},(_,k)=>[k,k+1,k===2||k===7?style.trim:k>=3&&k<=6?0x39484a:style.hull]),
+    [10,0,teak]]);
   for(let i=1;i<rows.length;i++){
     const a=rows[i-1],b=rows[i];
-    for(let k=0;k<10;k++)panel(hull,k===2||k===7?style.trim:k>=3&&k<=6?0x39484a:style.hull,
-      a[k],a[k+1],b[k+1],b[k]);
-    panel(hull,teak,a[0],b[0],b[10],a[10]);
     for(const side of [-1,1]){
       const x=side<0?0:10;
       rails.beam(ivory,a[x],b[x],.102,.13);
@@ -234,8 +236,8 @@ function yacht(scene,Batch,boat,shared){
     mesh.name=i===0?'Skipper':'Party guests';root.add(mesh);
     return mesh;
   });
-  const wake=wakeTrail(scene);
-  return {root,wake,update(b,distance,time,dt,local,alarm){
+  const wake=wakeTrail(scene),foam=hullFoam(scene,{beam:2.6,bow:-9.4,stern:8.3,top:6.2});
+  return {root,wake,foam,update(b,distance,time,dt,local,alarm){
     const sink=sinkingHull(b,partySinkDepth);
     root.position.set(b.x,b.y-sink.drop,b.z);
     root.rotation.set((b.pitch??0)+sink.trim,-b.yaw,(b.roll??0)+sink.list,'YXZ');
@@ -262,7 +264,7 @@ function yacht(scene,Batch,boat,shared){
       }
       group.instanceMatrix.needsUpdate=true;
     }
-    wake(b,dt,local);
+    wake(b,dt,local);foam(b,dt,MAP.waterY);
   }};
 }
 const mix=THREE.MathUtils.lerp;
@@ -287,6 +289,6 @@ export function partyYachtView(scene,Batch){
       if(!model){model=yacht(scene,Batch,boat,shared);models.set(boat.id,model);}
       model.root.visible=true;model.update(boat,d,time,dt,local,boat.wrecked?1:gunfireAlarm(cues,boat,tick));live.add(boat.id);
     }
-    for(const [id,model] of models)if(!live.has(id)){model.root.visible=false;model.wake(null,dt,local);}
+    for(const [id,model] of models)if(!live.has(id)){model.root.visible=false;model.wake(null,dt,local);model.foam(null);}
   };
 }

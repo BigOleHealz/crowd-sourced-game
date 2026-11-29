@@ -3,9 +3,12 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {marinaModel,minnowScale} from './marina-fleet-layout.js';
 import {wakeTrail} from './boat-wake-view.js';
+import {hullStrips} from './hull-skin.js';
+import {hullFoam} from './hull-waterline-view.js';
+import {MAP} from './world.js';
 
 const white=0xece9dd,cream=0xded7bf,polished=0xc7cfcb,wood=0xae805a,leather=0xd7c4a1;
-const rubber=0x383e42,navy=0x233b44,keelPaint=0x4a493f;
+const rubber=0x383e42,navy=0x233b44,antifouling=0x5e2b27,pinstripe=0xc6a35f;
 const box=new THREE.BoxGeometry(),oval=new THREE.SphereGeometry(1,15,10);
 const tube=new THREE.CylinderGeometry(1,1,1,15),ring=new THREE.TorusGeometry(1,.094,8,24);
 const stations=[
@@ -56,19 +59,21 @@ function buildBoat(scene,Batch,boat,glass){
     for(const [u,v] of [[a,b],[b,c],[c,d],[d,a]])trim.beam(polished,u,v,.025);
   }
 
+  // Each side runs sheer, gold pinstripe, topsides, white boot stripe at the
+  // waterline, then antifouling down through the chine to the keel.
   const cross=stations.map(([z,width,lift])=>{
     const side=w*width,top=deck+lift,low=keel+(Math.abs(z)>.72?.20:0);
-    return [[-side,top,z*l],[-side*.98,.124,z*l],[-side*.90,.075,z*l],[-side*.72,low*.48,z*l],
-      [0,low,z*l],[side*.72,low*.48,z*l],[side*.90,.075,z*l],[side*.98,.124,z*l],[side,top,z*l]];
+    const half=[[side,top],[side*.997,top-.105],[side*.994,top-.135],[side*.982,.17],[side*.968,.075],
+      [side*.90,-.02],[side*.72,low*.48]];
+    return [...half.map(([x,y])=>[-x,y,z*l]),[0,low,z*l],...half.reverse().map(([x,y])=>[x,y,z*l])];
   });
+  const last=cross[0].length-1,bands=[boat.hull,pinstripe,boat.hull,white,antifouling,antifouling,antifouling];
+  hullStrips(paint,cross,[
+    ...bands.map((tint,j)=>[j,j+1,tint]),...bands.map((tint,j)=>[last-j-1,last-j,tint]),[last,0,white],
+  ]);
   for(let i=0;i<cross.length-1;i++){
     const a=cross[i],b=cross[i+1];
-    for(let j=0;j<8;j++){
-      const color=j===0||j===7?boat.hull:j===1||j===6?white:keelPaint;
-      panel(paint,color,a[j],b[j],b[j+1],a[j+1]);
-    }
-    panel(paint,white,a[8],b[8],b[0],a[0]);
-    for(const j of [0,8])trim.beam(rubber,a[j],b[j],.043);
+    for(const j of [0,last])trim.beam(rubber,a[j],b[j],.043);
   }
   const aft=cross.at(-1),bow=cross[0],cap=(points,color)=>{
     const center=[0,.18,points[0][2]];
@@ -178,6 +183,7 @@ function buildBoat(scene,Batch,boat,glass){
   const planks=new THREE.MeshLambertMaterial({vertexColors:true});
   const finishes=[surface,metal,planks];
   const meshes=[paint.mesh(root,surface),trim.mesh(root,metal),grain.mesh(root,planks)],wake=wakeTrail(scene);
+  const foam=hullFoam(scene,{beam:w*.9,bow:-l*.99,stern:l*.83,top:model.hydrodynamics.ahead});
   const scorched=new THREE.MeshStandardMaterial({color:0x504944,vertexColors:true,roughness:.97,side:THREE.DoubleSide});
   for(const mesh of meshes)Object.assign(mesh.userData,{target:boat.id,impactSurface:'metal'});
   for(const mesh of glazed)Object.assign(mesh.userData,{target:boat.id,impactSurface:'solid'});
@@ -186,7 +192,7 @@ function buildBoat(scene,Batch,boat,glass){
   const paintWreck=()=>{
     for(const {material,color} of importedFinishes)material.color.copy(color).multiplyScalar(wrecked ? .34 : 1);
   };
-  return {root,wake,useImported(model){
+  return {root,wake,foam,useImported(model){
     root.clear();
     imported=model;
     // The Sketchfab scene faces +Z after its axis conversion. Match the
@@ -216,7 +222,7 @@ function buildBoat(scene,Batch,boat,glass){
         for(const pane of glazed)pane.visible=!wrecked;
       }
     }
-    wake(b,dt,local);
+    wake(b,dt,local);foam(b,dt,MAP.waterY);
   }};
 }
 
@@ -240,7 +246,7 @@ export function marinaFleetView(scene,Batch){
       live.add(boat.id);view.root.visible=true;view.update(boat,dt,local);
     }
     for(const [id,view] of views)if(!live.has(id)){
-      view.root.visible=false;view.wake(null,dt,local);
+      view.root.visible=false;view.wake(null,dt,local);view.foam(null);
     }
   };
 }
