@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import {collapsePlan,piecePose} from './structural-collapse.js';
 
 const palette={slab:0xb1aba0,glass:0x799297,stone:0xc2b395};
+const chunkTints={slab:[0x8d867b,0xa49c8e,0x6f6a62],glass:[0x5f7479,0x8d867b,0x9fb4b8],stone:[0xc2b395,0x9a8d76,0x7d7466]};
+// The client effects kit fills these in: dust(x,y,z,radius,strength) is the
+// explosion kit's ground dust, chunk(...) a heavy debris particle that falls,
+// bounces and settles. Without them a collapse still plays, just without.
+export const collapseFx={dust:null,chunk:null};
 
 // Named chunks and their transforms are reconstructed from the authoritative
 // phase, including for a spectator who arrives halfway through a collapse.
@@ -47,7 +52,7 @@ export function structuralCollapseView(scene,buildings){
       }`);
   };
   function create(event){
-    const {pieces,end}=collapsePlan(event,buildings);
+    const {pieces,end,west,east,north,south}=collapsePlan(event,buildings);
     const geometryShape=event.home?cube.clone():cube;
     if(event.home)geometryShape.setAttribute('sectionStyle',new THREE.InstancedBufferAttribute(
       Float32Array.from(pieces,p=>p.type==='house-wall'?1:p.type==='house-roof'?2:0),1));
@@ -66,7 +71,36 @@ export function structuralCollapseView(scene,buildings){
       geometry.setAttribute(name,new THREE.BufferAttribute(new Float32Array(count*n),n).setUsage(THREE.DynamicDrawUsage));
     }
     const dust=new THREE.Points(geometry,dustMat);dust.frustumCulled=false;dust.name='Impact dust '+event.key;scene.add(dust);
-    return {mesh,dust,motes,pieces,end,age:-1,clock:0};
+    // Budgets keep one collapse from draining the shared smoke and debris pools.
+    const tower=event.tower!=null;
+    return {mesh,dust,motes,pieces,end,age:-1,clock:0,seen:false,
+      span:Math.max(east-west,south-north),tower,
+      billows:tower?4:2,chunks:tower?72:event.caveTower!=null?24:30,nextBillow:0,seq:0};
+  }
+  // Each landing within this frame can throw tumbling chunks; landings are
+  // pooled into a few big dust billows that roll out from the base.
+  function impacts(v,before,t){
+    let n=0,sx=0,sz=0,ground=Infinity;
+    for(const p of v.pieces){
+      if(p.land<=before || p.land>t)continue;
+      const x=p.x+p.dx,z=p.z+p.dz;
+      n++;sx+=x;sz+=z;ground=Math.min(ground,p.ground);
+      if(!collapseFx.chunk || v.chunks<=0 || v.seq++%(v.tower?4:2))continue;
+      const tints=chunkTints[p.type]??[p.color??0x9a8d76,0x8d867b,0x6f6a62];
+      for(let k=0;k<2 && v.chunks>0;k++,v.chunks--){
+        const a=Math.random()*Math.PI*2,speed=1.5+Math.random()*(v.tower?4.5:3);
+        const size=(v.tower?.16:.1)+Math.random()*(v.tower?.26:.16);
+        collapseFx.chunk(new THREE.Vector3(x+(Math.random()-.5)*p.w*.6,p.ground+.3+Math.random()*.6,z+(Math.random()-.5)*p.d*.6),
+          new THREE.Vector3(Math.cos(a)*speed+p.ux*1.5,1.2+Math.random()*3.4,Math.sin(a)*speed+p.uz*1.5),
+          new THREE.Vector3(size,size*(.45+Math.random()*.5),size*(.7+Math.random()*.6)),tints[(v.seq+k)%3],
+          3.2+Math.random()*2.4,p.ground+size*.3);
+      }
+    }
+    if(!n || !collapseFx.dust || v.billows<=0 || t<v.nextBillow)return;
+    // The first billow comes with the first impact; later ones as the pile grows.
+    v.billows--;v.nextBillow=t+(v.tower?.8:.6);
+    const radius=Math.max(2,Math.min(14,v.span*.42));
+    collapseFx.dust(sx/n,ground,sz/n,radius,Math.min(1.7,(v.tower?.9:.6)+n/(v.tower?60:20)));
   }
   function update(doors,dt){
     const events=doors?.structureFalls??[];
@@ -76,9 +110,13 @@ export function structuralCollapseView(scene,buildings){
     for(const e of events){
       let v=live.get(e.key);
       if(!v){v=create(e);live.set(e.key,v);}
+      const before=v.clock;
       if(v.age!==e.age){v.age=e.age;v.clock=e.age/30;}
       else v.clock=Math.min((e.age+2)/30,v.clock+dt);
       const t=v.clock;
+      // A late joiner sees the falling pieces but not effects from earlier impacts.
+      if(v.seen && t>before)impacts(v,before,t);
+      v.seen=true;
       v.pieces.forEach((p,i)=>{
         piecePose(p,t,pose);
         matrix.matrix.set(pose.xx*pose.w,pose.yx*pose.h,pose.zx*pose.d,pose.x,
