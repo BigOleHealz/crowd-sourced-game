@@ -339,10 +339,10 @@ export function casinoFloor({group,Batch,stoneMat,metalMat,litMat,glow:exteriorG
   g.add(cube,0xffd27e,mx,3.78,69.7,6.9,.06,.5);
   for(let k=0;k<26;k++){const u=-3.25+k*.26;g.add(ball,k%2?0xfff0c8:0xffc96a,mx+u,3.72,69.5,.08,.08,.08);}
   for(const x of [mx-3.2,mx+3.2])exteriorMetal.beam(brass,[x,3.75,69.5],[x,5.45,69.92],.06);
-  outside.add(plane('roof'),0,-60.5,19.55,70.55,19,4.75,1,0,Math.PI);
-  outside.add(plane('roof'),0,-60.5,19.55,70.65,19,4.75,1,0,0);
-  for(const x of [-69,-52])exteriorMetal.beam(0x6b5236,[x,16.8,70.9],[x,21.6,70.9],.12);
-  exteriorMetal.beam(0x6b5236,[-69.5,17.2,70.9],[-51.5,17.2,70.9],.1);
+  outside.add(plane('roof'),0,-60.5,20.45,70.55,19,4.75,1,0,Math.PI);
+  outside.add(plane('roof'),0,-60.5,20.45,70.65,19,4.75,1,0,0);
+  for(const x of [-69,-52])exteriorMetal.beam(0x6b5236,[x,16.8,70.9],[x,22.5,70.9],.12);
+  exteriorMetal.beam(0x6b5236,[-69.5,18.1,70.9],[-51.5,18.1,70.9],.1);
 
   const interior=new THREE.Group();interior.name='Salt Arcade gaming floor';group.add(interior);
   interior.add(carpetMesh);
