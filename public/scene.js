@@ -1647,7 +1647,8 @@ export function createScene(canvas) {
     const live=new Set();
     distant?.begin();
     const basketball=world.basketball;
-    updateBasketball?.(basketball,local,remotes,clock,dt);
+    const hotBall=updateBasketball?.(basketball,local,remotes,clock,dt);
+    if(hotBall)effects.fireView?.hotBall(hotBall,local);
     const hoopPlayers=onBasketballCourt(local,120) ?
       basketball?.npcs.filter((_,i)=>basketball.players[i]==null)??[] : [];
     const detailScale=view.sighted ? (local.weapon===3 ? 3.1 : 1.8) : 1;

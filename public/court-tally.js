@@ -8,10 +8,10 @@ export function courtTally(panel){
   const teams=[...panel.querySelectorAll('.court-tally > div')].map(row=>({
     score:row.querySelector('b'),badge:row.querySelector('small'),
   }));
-  return (points,side,active,role)=>{
+  return (points,side,active,role,extras=[])=>{
     for(const [i,team] of teams.entries()){
       setScoreText(team.score,points[i]);
-      setScoreText(team.badge,[i===side?'You':'',i===active?role:''].filter(Boolean).join(' · '));
+      setScoreText(team.badge,[i===side?'You':'',i===active?role:'',extras[i]].filter(Boolean).join(' · '));
     }
   };
 }

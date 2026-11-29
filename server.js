@@ -1049,7 +1049,7 @@ function tick() {
     for(const player of players.values())sampleRanger(player,step,world);
     for(const npc of npcs)sampleRanger(npc,step,world,ticks);
   }
-  world.hoops?.step(step);
+  world.hoops?.step(step,ticks);
   if(marina){
     let changed=false;
     const now=performance.now();
