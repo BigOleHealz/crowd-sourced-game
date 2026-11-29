@@ -124,7 +124,7 @@ for(const x of [-350,-262]){
 }
 for(const kind of ['jet','heli']){
   const world=newExpedition(),aircraft=world[kind];
-  Object.assign(aircraft,{x:eisenhowerCarrier.x,z:-80,y:60,yaw:0,pilot:1,grounded:false});
+  Object.assign(aircraft,{x:eisenhowerCarrier.x,z:-80,y:60,yaw:0,pilot:1,grounded:false,speed:kind==='jet'?24:0});
   for(let tick=0;tick<600;tick++){
     if(kind==='jet')stepJet(world,{throttle:1,steer:0,jetPitch:0},1/30,new Map());
     else fly(world,{x:0,z:-1,lift:1,throttle:1,steer:0,aimYaw:0},1/30,new Map());

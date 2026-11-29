@@ -35,5 +35,19 @@ if(!process.env.RUNWAY_TEST){
   Object.assign(j,reset,{pilot:1,x:CITY?-62:19});
   for(let n=0;n<130;n++)stepJet(w,{throttle:1,jetPitch:1},1/30,crew);
   assert(j.grounded || j.wrecked,'off-runway pitch cannot launch the jet');
-  console.log('PASS',process.env.GOY_THEFT_AUTO_MAP,'runway spawn, minimum rotation speed and off-runway gate');
+  const {gentleTouchdown}=await import('../public/jet.js');
+  const approach=(pitch,roll=0)=>{
+    const attempt=newExpedition(),plane=attempt.jet,start=parkedJet();
+    Object.assign(plane,{pilot:1,grounded:false,y:start.y+.15,speed:24,pitch,roll,power:.3});
+    for(let n=0;n<30 && !plane.grounded && !plane.wrecked;n++)stepJet(attempt,{},1/30,new Map());
+    return {attempt,plane};
+  };
+  const landed=approach(-.05);
+  assert(landed.plane.grounded && !landed.plane.wrecked && landed.plane.speed>15,'a shallow touchdown keeps its rolling speed');
+  for(let n=0;n<90;n++)stepJet(landed.attempt,{throttle:0},1/30,new Map());
+  assert.equal(landed.plane.speed,0,'the ground roll brakes to a stop');
+  assert(approach(-.05,1.2).plane.wrecked,'a steeply banked touchdown crashes');
+  assert(!gentleTouchdown({speed:24,pitch:-.05,roll:0},-9),'a hard sink rate is not a landing');
+  assert(!gentleTouchdown({speed:34,pitch:0,roll:0},-1),'a fast touchdown is not a landing');
+  console.log('PASS',process.env.GOY_THEFT_AUTO_MAP,'runway spawn, minimum rotation speed, off-runway gate and rolling touchdown');
 }

@@ -18,11 +18,11 @@ for(const direction of [-1,1]){
   stepJet(world,{jetRoll:-direction},1/30,crew);
   assert(Math.abs(jet.roll)<Math.abs(bank),'opposite input levels the wings');
   const held=jet.roll;
-  const airHeading=jet.yaw;
+  const twin=newExpedition();Object.assign(twin.jet,{...jet});
   stepJet(world,{steer:.5},1/30,crew);
+  stepJet(twin,{},1/30,new Map());
   assert.equal(jet.roll,held,'steering input does not level a held bank');
-  assert(Math.abs(jet.yaw-airHeading+Math.sin(held)*.9/30)<1e-9,
-    'horizontal steering input does not turn an airborne jet');
+  assert.equal(jet.yaw,twin.jet.yaw,'horizontal steering input does not turn an airborne jet');
   assert(!jet.wrecked,'rolling preserves flight');
 }
 
@@ -61,4 +61,11 @@ for(const pitch of [.2,1.2,1.5,2.2])for(const roll of [-Math.PI*2,-Math.PI*1.5,-
       'cursor pitch moves the nose toward the cursor through either barrel roll');
   }
 }
+// Bank turns are tightest at the corner speed and widen when faster or slower.
+const bankRate=speed=>{
+  const w=newExpedition();Object.assign(w.jet,{pilot:1,grounded:false,y:80,speed,roll:Math.PI/3});
+  stepJet(w,{},1/30,new Map());
+  return -w.jet.yaw*30;
+};
+assert(bankRate(19)>bankRate(16) && bankRate(19)>bankRate(30),'a mid-speed bank turns tightest');
 console.log('PASS jet roll follows held A/D input, holds bank on release, and turns with bank');

@@ -7,10 +7,18 @@ import {carrierJetPads} from './aircraft-fleet.js';
 import {crashAircraftInWater,stepAircraftSinking,swimmingFromAircraft} from './aircraft-water.js';
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const fullTurn=Math.PI*2, rollSpeed=2.4;
+// Full-power thrust in m/s^2 and the speed of the tightest sustained turn.
+const jetThrust=12, cornerSpeed=CITY?24:19;
+// Touchdowns slower, shallower and closer to wings-level than these survive.
+const landingSpeed=30, landingSink=6;
+export function gentleTouchdown(j,climb){
+  const pitch=Math.atan2(Math.sin(j.pitch),Math.cos(j.pitch));
+  return j.speed<=landingSpeed && -climb<=landingSink && Math.cos(j.roll)>.7 && pitch>-.45 && Math.abs(pitch)<Math.PI/2;
+}
 export function parkedJet(pad){
   const start=pad??(CITY?runwayStart:outpostRunwayStart);
   const x=start.x,z=start.z;
-  return {x,y:start.y??groundHeight(x,z),z,yaw:start.yaw,pitch:0,roll:0,speed:0,grounded:true,pilot:null,
+  return {x,y:start.y??groundHeight(x,z),z,yaw:start.yaw,pitch:0,roll:0,speed:0,power:0,sink:0,grounded:true,pilot:null,
     fuel:100,hp:500,maxHp:500,wrecked:false,recoverySeconds:0};
 }
 export function nearJet(jet,p){
@@ -79,7 +87,7 @@ export function stepJet(world,input,dt,players,kind='jet'){
     return;
   }
   if(j.pilot==null && j.grounded)return;
-  const before={...j};
+  const before={...j},airborne=!j.grounded;
   const powered=j.fuel!==0;
   const steer=powered || j.speed>.25 ? input?.steer??0 : 0;
   const roll=powered || j.speed>.25 ? input?.jetRoll??0 : 0;
@@ -87,11 +95,15 @@ export function stepJet(world,input,dt,players,kind='jet'){
   const throttle=powered ? input?.throttle??0 : 0;
   j.burner=!j.grounded && j.pilot!=null && throttle>.7;
   const max=CITY?33:22;
-  const target=powered ? (j.grounded ? Math.max(0,throttle)*28 : clamp(j.speed+throttle*12*dt,8,max)) : 0;
-  const deceleration=powered || j.grounded ? 10 : 1.25;
-  j.speed+=clamp(target-j.speed,-deceleration*dt,(j.grounded?6:12)*dt);
+  if(j.grounded || j.pilot==null){
+    // Ground roll keeps its held-throttle feel; a released jet keeps its old drift.
+    const target=powered ? (j.grounded ? Math.max(0,throttle)*28 : clamp(j.speed,8,max)) : 0;
+    const deceleration=powered || j.grounded ? 10 : 1.25;
+    j.speed+=clamp(target-j.speed,-deceleration*dt,(j.grounded?6:12)*dt);
+    j.power=j.grounded ? (powered ? Math.max(0,throttle) : 0) : j.power;
+  }
   if(j.grounded && lift>.12 && j.speed>=rotationSpeed && onRunway(j.x,j.z,CITY)){
-    j.grounded=false;
+    j.grounded=false;j.sink=0;
   }
   const response=1-Math.exp(-5*dt);
   if(j.grounded){
@@ -102,22 +114,45 @@ export function stepJet(world,input,dt,players,kind='jet'){
     j.roll+=roll*rollSpeed*dt;
   }
   if(j.grounded && j.speed>.25)j.yaw+=steer*.8*dt;
-  if(!j.grounded)j.yaw-=Math.sin(j.roll)*.9*clamp(j.speed/stallSpeed,0,1)*dt;
-  // Pitch is continuous across the top of a loop, including during snapshot interpolation.
-  if(!j.grounded && !powered){
-    const level=-.14-j.pitch;
-    j.pitch+=Math.atan2(Math.sin(level),Math.cos(level))*response;
-  }else if(j.pilot!=null && !j.grounded){
+  // ASSUMPTION: wing lift scales with airspeed squared, so control authority
+  // and the bank turn fade below stall speed. Above the corner speed the turn
+  // widens again (rate ~ 1/v), as in a real aircraft.
+  const authority=clamp(j.speed/stallSpeed,0,1)**2;
+  const bankTurn=j.grounded ? 0 : Math.sin(j.roll)*.9*(j.speed<cornerSpeed ? j.speed/cornerSpeed : cornerSpeed/j.speed)*authority;
+  if(!j.grounded)j.yaw-=bankTurn*dt;
+  const stalled=!j.grounded && j.speed<stallSpeed;
+  let pitchRate=0;
+  if(j.pilot!=null && !j.grounded){
     // The cursor is screen-relative. Rotate its pitch command with the bank:
     // inverted wings reverse world pitch, and a quarter roll turns it into yaw.
-    const turn=lift*1.6*dt;
+    // Control surfaces still work without fuel, so a dead-stick jet can glide.
+    const turn=(input?.jetPitch??input?.lift??0)*1.6*authority*dt;
+    pitchRate=Math.abs(turn)/dt;
     const cosPitch=Math.cos(j.pitch);
     j.pitch+=turn*Math.cos(j.roll);
     j.yaw-=turn*Math.sin(j.roll)*Math.sign(cosPitch||1)/Math.max(.25,Math.abs(cosPitch));
+    if(stalled){
+      // A stalled wing lets the nose fall through toward a recovery dive.
+      const nose=-.5-j.pitch;
+      j.pitch+=Math.atan2(Math.sin(nose),Math.cos(nose))*Math.min(1,(1-authority)*1.5*dt);
+    }
+  }
+  if(j.pilot!=null && airborne){
+    // ASSUMPTION: W/S move a throttle lever that stays put when released.
+    // Thrust fights quadratic drag (top level speed = max), gravity trades
+    // speed for height along the nose, and hard pulls or turns bleed energy.
+    j.power=powered ? clamp((j.power??1)+throttle*.8*dt,0,1) : 0;
+    const drag=jetThrust/(max*max);
+    const maneuver=.08*j.speed*(pitchRate+Math.abs(bankTurn));
+    const accel=j.power*jetThrust-drag*j.speed*j.speed-9.81*Math.sin(j.pitch)-maneuver;
+    j.speed=clamp(j.speed+accel*dt,0,max*1.5);
+    // Sink builds while stalled and decays after recovery, so a stall costs height.
+    const sinkTarget=stalled ? (stallSpeed-j.speed)*1.5 : 0;
+    j.sink=Math.max(0,(j.sink??0)+clamp(sinkTarget-(j.sink??0),-6*dt,6*dt));
   }
   const horizontal=j.speed*Math.cos(j.pitch);
-  const climb=j.grounded?0:j.pilot==null?-6:!powered ? -2.4-Math.max(0,8-j.speed)*.3 :
-    j.speed<stallSpeed ? -2.4-(stallSpeed-j.speed)*1.5 : j.speed*Math.sin(j.pitch);
+  const climb=j.grounded?0:j.pilot==null?-6:
+    stalled ? Math.min(0,j.speed*Math.sin(j.pitch))-2.4-j.sink : j.speed*Math.sin(j.pitch)-(j.sink??0);
   const x=clamp(j.x+Math.sin(j.yaw)*horizontal*dt,flightBounds.west,flightBounds.east);
   const z=clamp(j.z-Math.cos(j.yaw)*horizontal*dt,flightBounds.north,flightBounds.south);
   const floor=solidTopAt(x,z,world.hp,.55,j.y+1,world.doors);
@@ -130,12 +165,13 @@ export function stepJet(world,input,dt,players,kind='jet'){
   const y=j.grounded?floor:Math.min(flightBounds.ceiling,j.y+climb*dt);
   if(!j.grounded && y<=floor && climb<=0){
     const water=floor<=MAP.waterY && crashAircraftInWater(world,j,x,z,j.speed,climb);
-    if(j.pilot==null || floor<=MAP.waterY || j.speed>16){
+    if(j.pilot==null || floor<=MAP.waterY || !gentleTouchdown(j,climb)){
       damageJet(world,j.hp,players,world.wanted?.session(players?.get(j.pilot)));
       if(water)j.recoverySeconds=8;
       return;
     }
-    j.grounded=true;j.speed=0;j.pitch=0;
+    // Keep the touchdown speed; the ground roll brakes unless W is held.
+    j.grounded=true;j.pitch=0;j.sink=0;
   }
   Object.assign(j,{x,y:Math.max(floor,y),z});
   const fraction=clearFlightFraction(world,before,j);

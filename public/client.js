@@ -75,7 +75,7 @@ import {eisenhowerCarrier,carrierDeckSections,carrierRampSegments,carrierRamp} f
 import { gunnerVehicle, gunnerFeet, vehicleById } from './mounts.js';
 import { drivenRoad } from './rover.js';
 import { streetPlan, coast, harbor, causeway } from './brickell-map.js';
-import {runway,outpostRunway} from './runway-layout.js';
+import {runway,outpostRunway,stallSpeed} from './runway-layout.js';
 import { CITY, MAP, travelBounds, BREAKABLES, stepPlayer } from './world.js';
 
 import {reefDiveSite} from './reef-channel.js';
@@ -1244,7 +1244,7 @@ function updateEquipment(local) {
   else if(inTank())prompt.textContent='W/S drive · A/D turn tracks · Mouse aims turret · F / click fire';
   else if(jetPilot())prompt.textContent=world[myJetKind()].grounded?
     'Runway · '+Math.round(world[myJetKind()].speed*3.6)+' / 86 km/h to rotate · W throttle · A/D steer · Mouse up to lift off':
-    'Hold A/D to roll; release to hold bank · Mouse up/down pitches · W/S throttle · F cannon · R missile · B bomb';
+    (world[myJetKind()].speed<stallSpeed?'STALL · lower the nose · ':'')+'Throttle '+Math.round((world[myJetKind()].power??1)*100)+'% · '+Math.round(world[myJetKind()].speed*3.6)+' km/h · A/D roll · Mouse pitch · W/S throttle · F cannon · R missile · B bomb';
   else if(atYachtHelm() || (boat && !gunner))prompt.textContent='W/S throttle · A/D steer';
   else if(trafficCar?.takeover)prompt.textContent='Taking the wheel…';
   else if(trafficCar?.patrol)prompt.textContent='W/S drive · A/D steer · L emergency lights';
