@@ -128,24 +128,26 @@ function paintAtlas(){
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;return map;
 }
 function carpetTexture(){
-  // A two-metre repeat of a classic resort-casino carpet: jade ground, oxblood medallions, brass scrolls.
+  // A two-metre Art Deco repeat: black-jade ground, gold sunburst fans in scales,
+  // an oxblood keystone in every fan and a fine gold lattice.
   const s=512,canvas=document.createElement('canvas');canvas.width=canvas.height=s;
-  const g=canvas.getContext('2d');g.fillStyle='#173a36';g.fillRect(0,0,s,s);
-  for(let i=0;i<1800;i++){g.fillStyle=i%3?'#1d4540':'#122e2b';g.fillRect((i*197)%s,(i*331)%s,3,3);}
-  const medallion=(cx,cy,r)=>{
+  const g=canvas.getContext('2d');g.fillStyle='#0b1c1b';g.fillRect(0,0,s,s);
+  for(let i=0;i<2400;i++){g.fillStyle=i%3?'#10302d':'#081514';g.fillRect((i*197)%s,(i*331)%s,2,2);}
+  const fan=(cx,cy,r)=>{
     g.save();g.translate(cx,cy);
-    g.fillStyle='#6a1f27';g.beginPath();for(let k=0;k<16;k++){const a=k*Math.PI/8,rr=k%2?r*.62:r;g.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}g.closePath();g.fill();
-    g.strokeStyle='#c99a4e';g.lineWidth=5;g.stroke();
-    g.fillStyle='#d9ab5c';g.beginPath();g.arc(0,0,r*.3,0,7);g.fill();
-    g.strokeStyle='#e7c27a';g.lineWidth=3;for(let k=0;k<8;k++){g.rotate(Math.PI/4);g.beginPath();g.moveTo(r*.34,0);g.quadraticCurveTo(r*.55,r*.18,r*.78,0);g.stroke();}
+    g.fillStyle='#132f2c';g.beginPath();g.moveTo(0,0);g.arc(0,0,r,Math.PI,0);g.closePath();g.fill();
+    g.strokeStyle='#d6ab55';g.lineWidth=4;g.beginPath();g.arc(0,0,r,Math.PI,0);g.stroke();
+    g.lineWidth=2;g.beginPath();g.arc(0,0,r*.8,Math.PI,0);g.stroke();
+    for(let k=1;k<12;k++){const a=Math.PI+k*Math.PI/12;g.strokeStyle=k%2?'#b88a3e':'#e8c27a';g.lineWidth=k%2?1.5:2.5;
+      g.beginPath();g.moveTo(Math.cos(a)*r*.28,Math.sin(a)*r*.28);g.lineTo(Math.cos(a)*r*.78,Math.sin(a)*r*.78);g.stroke();}
+    g.fillStyle='#6b1a24';g.beginPath();g.arc(0,0,r*.26,Math.PI,0);g.closePath();g.fill();
+    g.strokeStyle='#e8c27a';g.lineWidth=2.5;g.stroke();
     g.restore();
   };
-  for(const [x,y] of [[0,0],[s,0],[0,s],[s,s]])medallion(x,y,96);
-  medallion(s/2,s/2,110);
-  g.strokeStyle='#a87a3b';g.lineWidth=4;
-  for(const [x,y] of [[s/2,0],[0,s/2],[s,s/2],[s/2,s]]){
-    g.beginPath();for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a)*40,y+Math.sin(a)*70,x+Math.cos(a)*70,y+Math.sin(a)*70);}g.stroke();
-    g.fillStyle='#5a1a22';g.beginPath();g.arc(x,y,16,0,7);g.fill();
+  const r=128;
+  for(let row=0;row<=4;row++)for(let col=-1;col<=2;col++){
+    const cx=col*256+(row%2?128:0),cy=row*128;
+    fan(cx,cy,r);
   }
   const map=new THREE.CanvasTexture(canvas);map.wrapS=map.wrapT=THREE.RepeatWrapping;
   map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;return map;
@@ -190,7 +192,7 @@ export function casinoFloor({group,Batch,stoneMat,metalMat,litMat,glow:exteriorG
   const half=new THREE.CylinderGeometry(.5,.5,1,8,1,false,0,Math.PI).rotateZ(Math.PI/2);
   const box=(b,c,x,y,z,w,h,d,rx=0,ry=0)=>b.add(cube,c,x,y,z,w,h,d,rx,ry);
   const planes={};const plane=key=>planes[key]??=planeIn(Array.isArray(key)?key:R[key]);
-  const walnut=0x4a2d22,brass=0xc9a062,leather=0x2b1d1b,oxblood=0x5e1f26,jet=0x14191b,velvet=0x1d4a45;
+  const gilt=0xd8b25a,walnut=0x4a2d22,brass=0xc9a062,leather=0x2b1d1b,oxblood=0x5e1f26,jet=0x14191b,velvet=0x1d4a45;
   const hues=[0xff5d6c,0xffcf5a,0x4ff0c8,0xff6fb0,0x8f8cff,0xffa64d];
 
   function slot(p,i){
@@ -207,9 +209,15 @@ export function casinoFloor({group,Batch,stoneMat,metalMat,litMat,glow:exteriorG
     box(metal,brass,x,base+1.32,z+.19,w*.86,.6,.03,-.06);
     screens.add(plane(R.screens[i%6]),0,x,base+1.32,z+.216,w*.76,w*.76*.98,1,-.06);
     for(const s of [-1,1])glow.beam(hue,[x+s*w*.47,base+.2,front-.04],[x+s*w*.47,base+1.62,z+.16],.022,.022);
-    // Arched topper.
-    glow.add(half,hue,x,base+1.69,z-.08,w*.9,.22,d*.46);
-    box(metal,brass,x,base+1.67,z-.08,w*.94,.04,d*.52);
+    // Stepped gold crown with a lit fan, in the tower's Deco language.
+    box(metal,gilt,x,base+1.67,z-.08,w*.96,.05,d*.54);
+    glow.add(half,hue,x,base+1.72,z-.08,w*.84,.26,d*.4);
+    box(metal,gilt,x,base+1.86,z-.08,w*.5,.05,d*.3);
+    box(metal,gilt,x,base+1.94,z-.08,w*.22,.12,d*.2);
+    glow.add(ball,0xfff0c8,x,base+2.03,z-.08,.07,.07,.07);
+    // Gilded pilasters and a lacquered kick plate.
+    for(const s of [-1,1])box(metal,gilt,x+s*w*.485,base+.85,front-.06,.035,1.6,.1);
+    box(metal,gilt,x,base+.03,front-.02,w,.04,.06);
   }
   function bank(row){
     const xs=row.map(p=>p.x),x=(Math.min(...xs)+Math.max(...xs))/2,width=Math.max(...xs)-Math.min(...xs)+row[0].w;
@@ -308,17 +316,76 @@ export function casinoFloor({group,Batch,stoneMat,metalMat,litMat,glow:exteriorG
     }
   }
   function chandelier(x,y,z,r){
-    metal.beam(brass,[x,y+.9,z],[x,y,z],.03);
-    metal.add(ring,brass,x,y,z,r*2,1,r*2);metal.add(ring,brass,x,y-.28,z,r*1.3,1,r*1.3);
-    glow.add(ball,0xfff1cf,x,y-.1,z,.22,.3,.22);
-    for(let k=0;k<14;k++){
-      const a=k/14*Math.PI*2,rr=k%2?r:r*.66,drop=k%2?.32:.5;
-      glow.add(ball,k%3?0xfff4dc:0xffe0a8,x+Math.cos(a)*rr,y-drop,z+Math.sin(a)*rr,.07,.17,.07);
-    }
+    // Three tiers of crystal drops under a gilt crown.
+    metal.beam(gilt,[x,y+.9,z],[x,y+.12,z],.035);
+    metal.add(disc,gilt,x,y+.12,z,r*.5,.08,r*.5);
+    glow.add(ball,0xfff1cf,x,y-.18,z,.2,.42,.2);
+    [[r,0,18],[r*.72,-.3,14],[r*.42,-.56,9]].forEach(([rr,dy,n],t)=>{
+      metal.add(ring,gilt,x,y+dy,z,rr*2,1,rr*2);
+      for(let k=0;k<n;k++){
+        const a=(k+t*.5)/n*Math.PI*2,drop=.14+.1*(k%3);
+        glow.add(ball,k%3?0xfff6e4:0xffe0a8,x+Math.cos(a)*rr,y+dy-drop,z+Math.sin(a)*rr,.06,.15+.05*(k%2),.06);
+      }
+    });
+    glow.add(ball,0xfff6e4,x,y-.82,z,.1,.22,.1);
   }
   for(const l of levels)for(const p of l.parts)
-    if(p.kind==='table'||p.kind==='poker')chandelier(p.x,ceilingAbove(p.base)-1.05,p.z,.55);
-  chandelier(-68,6.58-1.05,80.2,.6); // the live blackjack table keeps its own mesh
+    if(p.kind==='table'||p.kind==='poker')chandelier(p.x,ceilingAbove(p.base)-1.15,p.z,.72);
+  chandelier(-68,6.58-1.15,80.2,.72); // the live blackjack table keeps its own mesh
+  // High-limit salon on the second floor, overlooking the cascade: an ivory marble
+  // field in a black-and-gold border, velvet ropes on gilt stanchions and floor lamps.
+  {
+    const y=6.8,x0=-48.1,x1=-38.35,z0=76.35,z1=94.65,cx=(x0+x1)/2,cz=(z0+z1)/2;
+    box(solid,0x141414,cx,y+.016,cz,x1-x0,.012,z1-z0);
+    box(solid,0xe9dcc2,cx,y+.022,cz,x1-x0-.7,.012,z1-z0-.7);
+    for(let z=z0+1.5;z<z1-1;z+=3)box(solid,0x1a1a1a,cx,y+.044,z,x1-x0-.9,.004,.05);
+    box(metal,gilt,cx,y+.03,cz,x1-x0-.4,.006,z1-z0-.4);
+    box(solid,0x141414,cx,y+.034,cz,x1-x0-.48,.006,z1-z0-.48);
+    box(solid,0xe9dcc2,cx,y+.038,cz,x1-x0-.7,.006,z1-z0-.7);
+    for(const z of [80.2,86.2]){
+      for(let k=0;k<16;k++){const a=k*Math.PI/8,len=k%2?1.0:1.55;
+        metal.beam(k%4?0xb8893e:gilt,[-44+Math.cos(a)*.3,y+.045,z+Math.sin(a)*.3],[-44+Math.cos(a)*len,y+.045,z+Math.sin(a)*len],k%2?.05:.08,.006);}
+      metal.add(ring,gilt,-44,y+.045,z,3.2,.2,3.2);
+    }
+    const posts=[];
+    for(let z=z0+.3;z<=z1-.2;z+=1.65)if(z<83.6 || z>87.2)posts.push(z);
+    for(const z of posts){
+      metal.add(disc,gilt,x0,y+.02,z,.3,.04,.3);metal.add(disc,gilt,x0,y+.5,z,.05,.96,.05);
+      metal.add(ball,gilt,x0,y+1.0,z,.1,.1,.1);
+    }
+    for(let i=1;i<posts.length;i++){
+      if(posts[i]-posts[i-1]>2)continue;
+      const a=posts[i-1],b=posts[i],m=(a+b)/2;
+      solid.add(cube,oxblood,x0,y+.84,(a+m)/2,.05,.05,(b-a)/2+.04,-.12);
+      solid.add(cube,oxblood,x0,y+.84,(m+b)/2,.05,.05,(b-a)/2+.04,.12);
+    }
+    for(const [x,z] of [[x0+.5,z0+.5],[x0+.5,z1-.5]]){
+      metal.add(disc,gilt,x,y+.03,z,.4,.06,.4);metal.add(disc,gilt,x,y+.85,z,.05,1.6,.05);
+      glow.add(disc,0xffe2b0,x,y+1.75,z,.5,.4,.5);metal.add(ring,gilt,x,y+1.95,z,.52,1,.52);
+    }
+  }
+  // Back bars on the two lower floors: walnut cabinets, mirrored and lit bottle shelves.
+  for(const l of levels){
+    const b=l.parts.find(p=>p.kind==='bar' && p.z>88);if(!b || l.n>1)continue;
+    const y=b.base,z=b.z+b.d/2+1.05,w=b.w;
+    box(solid,walnut,b.x,y+.5,z,w,1,.5);
+    box(solid,0xe9dfcc,b.x,y+1.02,z,w+.06,.04,.56);
+    box(metal,0x7d8a88,b.x,y+1.9,z+.2,w-.2,1.7,.03);
+    for(const h of [1.35,1.85,2.35]){
+      box(metal,gilt,b.x,y+h,z+.05,w-.3,.04,.32);
+      box(glow,0xffd28a,b.x,y+h-.03,z-.1,w-.35,.02,.02);
+      const n=Math.floor((w-.6)/.2);
+      for(let k=0;k<n;k++){
+        if((k+Math.round(h*10))%7===0)continue;
+        const bx=b.x-(w-.6)/2+k*.2,bh=.24+.06*((k*7)%3),tint=[0x2f5d46,0x8a3b1f,0xd8c08a,0x3a2a1e,0x6c7f86,0xa8452e][(k+Math.round(h*3))%6];
+        solid.add(disc,tint,bx,y+h+.02+bh/2,z+.05,.075,bh,.075);
+        metal.add(disc,gilt,bx,y+h+.02+bh+.03,z+.05,.035,.06,.035);
+      }
+    }
+    for(const u of [-1,-.33,.33,1])box(metal,gilt,b.x+u*(w/2-.05),y+1.75,z+.08,.08,1.5,.42);
+    box(metal,gilt,b.x,y+2.66,z,w+.12,.1,.56);
+    box(glow,0xffd28a,b.x,y+2.6,z-.29,w,.03,.03);
+  }
   // Hanging double-sided zone signs.
   const hang=(key,x,y,z,w,ry=0)=>{
     const nx=Math.sin(ry)*.024,nz=Math.cos(ry)*.024;
