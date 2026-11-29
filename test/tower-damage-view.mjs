@@ -20,7 +20,7 @@ const room=new THREE.Mesh(new THREE.BoxGeometry(),roomMaterial);
 room.userData.breachInterior=true;
 scene.add(room);
 const update=towerDamageView(scene,MAP.buildings,[mesh,room],{shadowMap:{needsUpdate:false}});
-const point={x:target.x-target.w*.375,y:2,z:target.z-target.d*.375};
+const point={x:target.x-target.w*.375,y:6,z:target.z-target.d*.375};
 const cell=towerCell(target,point.x,point.y,point.z);
 update({towerBreaches:[cell]},0);
 
@@ -39,7 +39,10 @@ assert.equal(masked(point.x,point.y,point.z),128,'the struck tower bay is hidden
 assert.equal(masked(neighbor.x,point.y,neighbor.z),0,'another tower stays intact');
 
 const placeholders=scene.children.find(o=>o.isInstancedMesh && o.count>=0 && o.material.isMeshLambertMaterial && o.geometry.type==='BoxGeometry' && o!==room && o!==mesh);
-assert.equal(placeholders.count,0,'a furnished tower shows its rooms, not placeholder cross-walls and slab edges');
+assert(placeholders.count>0,'a blown-out furnished bay is dressed with blast damage, not left as a bare box');
+const concrete=new THREE.Color(0x514f49),colors=placeholders.instanceColor.array;
+for(let i=0;i<placeholders.count;i++)assert(Math.abs(colors[i*3]-concrete.r)+Math.abs(colors[i*3+1]-concrete.g)+Math.abs(colors[i*3+2]-concrete.b)>1e-3,
+  'a furnished tower draws no placeholder cross-walls');
 // Blowing out a 2x2 quarter caves in the two storeys above it.
 const doors={};
 for(const [i,j] of [[0,0],[1,0],[0,1],[1,1]])breachTower([target],doors,{x:target.x+target.w*((i+.5)/4-.5),y:2,z:target.z+target.d*((j+.5)/4-.5)});

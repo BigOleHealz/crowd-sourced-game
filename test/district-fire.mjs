@@ -70,12 +70,13 @@ if(!process.env.FIRE_TEST_MAP){
   const late=JSON.parse(JSON.stringify(w.doors)),house=fireSite('harbor-0');
   assert(late.houseRuins[house.id]);assert(!blocked(house.x,.85,house.z,w.hp,late));
   assert(solidTopAt(house.x,house.z,w.hp,0,Infinity,late)<1.12);
-  place(-36,-171);cast(1110,0,.04);assert(!w.doors.fires['harbor-1'],'stucco stays intact');
+  place(-40,-171);cast(1110,0,.04);assert.equal(w.doors.fires['harbor-1']?.stage,'burning','stucco Harbor house now catches too');
   place(9.72,-186);cast(1120);assert(!w.doors.fires['sign-0'],'projector range');
   place(9.72,-192);cast(1130);
   assert.equal(w.doors.fires['sign-0']?.stage,'burning');stepDistrictFires(w.doors,1270);
   assert(w.doors.beachWood['sign-0']);
-  assert.equal(Object.keys(w.doors.fires).length,3);
+  // The market hall caught from harbor-0; the stucco house now burns too.
+  assert.deepEqual(Object.keys(w.doors.fires),['pelican-fuel','harbor-0','harbor-market-0','harbor-1','sign-0']);
   const alternate=newExpedition();p.weapon=4;p.fireReady=0;place(pumpIslands[0],fuelStop.z+5);
   fire(alternate,p,{aimYaw:0,aimPitch:0},0,players,[]);
   for(let tick=1;tick<15;tick++)advanceMissiles(alternate,players,[],tick);
