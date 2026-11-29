@@ -92,7 +92,7 @@ import {preloadNathan, useNathan, fitNathan, poseNathan} from './player-nathan.j
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createRangerRig,poseBasketball,poseRoadBoarding,poseRig} from './ranger-pose.js';
 import {sharkDefeatCamera,poseBittenSwimmer} from './shark-defeat.js';
-import {poseRagdoll,releaseRagdoll} from './ragdoll-view.js';
+import {poseRagdoll,releaseRagdoll,ragdollWanted} from './ragdoll-view.js';
 import * as THREE from 'three';
 import { bootSole, bootUpper, rangerMaterial, rangerIdentity, hood, maskPanel, fieldBib, visorLens, visorRim, trouserSeat, capCrown, fieldJacket, fieldCollar, fieldPack, sleeve, trousers, pocket, jointGarment } from './ranger-surfaces.js';
 import { patrolBoatView } from './patrol-boat-view.js';
@@ -1190,11 +1190,11 @@ function updateSwimRipples(avatar,state) {
   }
 }
 
-function pose(avatar,state,dt,seated,station,doors,tick) {
-  if(state.fall?.joints) {poseRagdoll(avatar,state,dt);return;}
+function pose(avatar,state,dt,seated,station,doors,tick,world) {
+  const animate=()=>{poseRig(avatar,state,dt,seated,station,doors,tick);riderPose(avatar,state);};
+  if(!seated && !station && ragdollWanted(avatar,state)) {poseRagdoll(avatar,state,dt,world,animate);return;}
   releaseRagdoll(avatar);
-  poseRig(avatar,state,dt,seated,station,doors,tick);
-  riderPose(avatar,state);
+  animate();
   updateSwimRipples(avatar,state);
 }
 
@@ -1670,7 +1670,7 @@ export function createScene(canvas) {
         const crewSeat=heliCrew ? helicopterModels[crewKind].crewSeat(heliPilot) : null;
         const posedState=heliCrew ? {...state,x:crewSeat.x,y:crewSeat.y,z:crewSeat.z,yaw:crewHeli.yaw,moving:false,grounded:false,swimming:false,parachute:'packed'} :
           skipper ? {...state,...yachtHelmFeet(world.yacht),yaw:world.yacht.yaw,moving:false} : state;
-        pose(a,posedState,dt,seated,station,world.doors,state.id===local.id?attackTick:remoteAttackTick);
+        pose(a,posedState,dt,seated,station,world.doors,state.id===local.id?attackTick:remoteAttackTick,world);
         if(heliCrew){
           a.root.rotation.set(crewHeli.pitch||0,-crewHeli.yaw,crewHeli.roll||0,'YXZ');
           a.root.scale.multiplyScalar(.60);
