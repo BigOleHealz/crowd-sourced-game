@@ -994,7 +994,7 @@ function tick() {
       }else if(!wasPlayingHoops && handheld){
         if(player.weapon===4 || player.launcherLock)trackLauncher(world,player,input,ticks,players,npcs);
         if (input.reload && !input.interact && !input.seat && canUseHandheld(world,player)) startReload(player,ticks);
-        if (input.fire) fire(world, player, input, ticks, players, npcs);
+        if (input.fire) fire(world, player, input, ticks, players, npcs, falling);
       }
     }
     if(handheld && !wasPlayingHoops && player.meleeSwing)advanceMelee(world,player,ticks,players,npcs);
