@@ -31,8 +31,11 @@ export function beachClubFloor(x,z){
 }
 export const atBeachClub=p=>p && beachClubFloor(p.x,p.z)!==undefined && Math.abs(p.y-clubDeck.y)<3;
 const supports=new Set(['post','shelf','pylon','portalPost']);
-const burnable=new Set(['pergola','post','stool','daybed','palm','sofa','lightPost','table']);
-const palms=[[41.05,-200.95,.08],[56.55,-200.95,-.12],[56.55,-219.9,.1],[44.15,-220.15,-.06],[53.85,-220.15,.07],[39.6,-213.2,.12],[39.6,-220.25,-.1]];
+const burnable=new Set(['pergola','post','stool','daybed','sofa','lightPost','table']);
+// The club's palms are the game's own coconut palms (MAP.trees). Unlike street
+// palms, any vehicle striking one hard enough fells it (road-obstacle-damage.js).
+export const beachClubPalms=[[41.05,-200.95,6.6],[56.55,-200.95,7.3],[56.55,-219.9,6.9],[44.15,-220.15,7.1],
+  [53.85,-220.15,6.7],[39.6,-213.2,7.4],[39.6,-220.25,6.5]].map(([x,z,height])=>({x,z,height,radius:.22,clubPalm:true}));
 export const beachClubFixtures=[
   // Promenade gateway: two stucco pylons carrying a lit lintel.
   ...[-200.85,-203.15].map(z=>({kind:'pylon',x:39.5,z,w:.6,d:.5,h:3.4})),
@@ -64,7 +67,6 @@ export const beachClubFixtures=[
   ...[45.75,52.25].map(x=>({kind:'speaker',x,z:-216.7,w:.62,d:.58,h:1.95})),
   ...[45.35,52.65].map(x=>({kind:'portalPost',x,z:-218.7,w:.36,d:.36,h:4.4})),
   {kind:'portal',x:clubStage.x,z:-218.7,w:7.66,d:.36,bottom:3.95,h:4.45},
-  ...palms.map(([x,z,lean])=>({kind:'palm',x,z,w:.42,d:.42,h:6.2,lean})),
 ].map((fixture,i)=>({
   ...fixture,
   // A vehicle strike knocks each fixture over (road-obstacle-damage.js).

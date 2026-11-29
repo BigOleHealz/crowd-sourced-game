@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {barFront,barMenu,beachClubFixtures,beachClubFloor,beachTempo,clubDeck,clubPool,clubStage,danceFloor,pourTicks,glassTicks} from './beach-club.js';
+import {barFront,barMenu,beachClubFixtures,beachClubPalms,beachClubFloor,beachTempo,clubDeck,clubPool,clubStage,danceFloor,pourTicks,glassTicks} from './beach-club.js';
 import {skyDarkness} from './road-lighting.js';
 
 // Club palette: limestone, white stucco, teak, brass and canvas.
@@ -36,12 +36,6 @@ export function addBeachClub(scene,Batch){
   const round=(color,x,h,z,r,height,geo=tube)=>paint.add(geo,color,x,base+h,z,r,height,r);
   const lit=(color,x,h,z,w,height,d,batch=glow)=>batch.add(cube,color,x,base+h,z,w,height,d);
   const bulb=(color,x,h,z,r,batch=glow)=>batch.add(orb,color,x,base+h,z,r,r,r);
-  const q=new THREE.Quaternion(),e3=new THREE.Euler(),upY=new THREE.Vector3(0,1,0),dir=new THREE.Vector3();
-  const rod=(color,a,b,r)=>{
-    dir.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);const len=dir.length();
-    e3.setFromQuaternion(q.setFromUnitVectors(upY,dir.normalize()));
-    paint.add(tube,color,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,len,r,e3.x,e3.y,e3.z);
-  };
   const wrecks=[];
   function fixture(p,build){
     paint=new Batch();glow=new Batch();disco=new Batch();flame=new Batch();base=beachClubFloor(p.x,p.z)??y;
@@ -126,7 +120,7 @@ export function addBeachClub(scene,Batch){
       bulb(0xffc777,lerp(t,'x'),sag(t)-.12,lerp(t,'z'),.06);
     }
   }
-  for(const p of beachClubFixtures)if(p.kind==='palm')lit(0xffe0a8,p.x+.45,.02,p.z,.16,.03,.16);
+  for(const p of beachClubPalms)lit(0xffe0a8,p.x+.45,.02,p.z,.16,.03,.16);
 
   for(const p of beachClubFixtures)fixture(p,extras=>{
     const {x,z,w,d,h}=p;
@@ -290,31 +284,6 @@ export function addBeachClub(scene,Batch){
         }
         paint.beam(0x2b2a28,[x-.9,base+p.bottom,z],[x-.9,base+3.6,z],.015);
         paint.beam(0x2b2a28,[x+.9,base+p.bottom,z],[x+.9,base+3.6,z],.015);
-        break;
-      }
-      case 'palm': {
-        // A gently curved, ringed trunk with a crown of arching fronds.
-        const lean=p.lean,segments=12;
-        let px=x,py=base,pz=z;
-        const at=t=>[x+lean*h*t*t*1.4,base+h*t,z+lean*.4*h*t*t];
-        for(let i=0;i<segments;i++){
-          const [ax,ay,az]=at(i/segments),[bx,by,bz]=at((i+1)/segments),r=.2-.07*i/segments;
-          rod(i%2?0x8a7458:0x9a8466,[ax,ay,az],[bx,by,bz],r);
-          paint.add(tube,0x6f5d45,bx,by-.01,bz,r+.012,.035,r+.012);
-          [px,py,pz]=[bx,by,bz];
-        }
-        paint.add(orb,0x6b5a3e,px,py,pz,.26,.22,.26);
-        for(let f=0;f<11;f++){
-          const yaw=f/11*Math.PI*2+lean*3,droop=.15+(f%3)*.12;
-          let fx=px,fy=py,fz=pz;
-          for(let s=0;s<6;s++){
-            const t=(s+1)/6,len=.42,pitch=droop+t*t*1.1;
-            const nx=fx+Math.cos(yaw)*Math.cos(pitch)*len,ny=fy+.25*len-Math.sin(pitch)*len*.9,nz=fz+Math.sin(yaw)*Math.cos(pitch)*len;
-            paint.beam(s<1?0x5d7a35:[0x3f7a34,0x4c8a3a,0x356b2d][f%3],[fx,fy,fz],[nx,ny,nz],.06+.4*Math.sin(t*Math.PI)*(1-t*.3),.025);
-            [fx,fy,fz]=[nx,ny,nz];
-          }
-        }
-        for(let i=0;i<4;i++)paint.add(orb,0x5a4524,px+.14*Math.cos(i*1.6),py-.2,pz+.14*Math.sin(i*1.6),.08,.09,.08);
         break;
       }
     }

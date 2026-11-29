@@ -18,3 +18,14 @@ assert(beachClubFixtures.some(p=>!down[p.woodId]),'fixtures out of the path stil
 const late=JSON.parse(JSON.stringify(world.doors));
 assert.deepEqual(Object.keys(late.beachWood).sort(),Object.keys(down).sort(),'late joiners see the same wreck');
 console.log('PASS truck crashes through the beach club bar:',hit.map(p=>p.kind).join(', '));
+
+// The club's coconut palms are the shared MAP.trees model, and any car can fell them.
+const {beachClubPalms}=await import('../public/beach-club.js');
+const {MAP}=await import('../public/world.js');
+const palm=beachClubPalms[0];
+assert(MAP.trees.includes(palm) && palm.treeId!=null,'club palms use the game palm');
+const yard=newExpedition(),car=yard.rover,px=palm.x,pz=palm.z+6;
+Object.assign(car,{x:px,z:pz,y:groundHeight(px,pz),yaw:0,speed:9,driver:1});
+for(let n=0;n<60;n++)driveRover(yard,{throttle:1},1/30);
+assert(yard.doors.fallenTrees?.[palm.treeId],'a truck fells a club palm');
+console.log('PASS a truck fells a club palm');
