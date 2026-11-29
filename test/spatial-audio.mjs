@@ -34,6 +34,8 @@ for(const [name,entry] of Object.entries(soundManifest)){
     const path=new URL('../public/audio/sfx/'+file+'.ogg',import.meta.url),head=readFileSync(path).subarray(0,64);
     assert.equal(head.toString('ascii',0,4),'OggS',file);assert(head.includes('OpusHead'),file);
     bytes+=statSync(path).size;
+    const aac=readFileSync(new URL('../public/audio/sfx/'+file+'.m4a',import.meta.url)).subarray(0,12);
+    assert.equal(aac.toString('ascii',4,8),'ftyp',file+' has an AAC copy for Safari');
   }
 }
 assert(bytes<3_000_000,'recorded effects stay under 3 MB, got '+bytes);
@@ -48,4 +50,14 @@ await bank.load('weapons');
 assert(fetched.every(u=>u.includes('/weapons/')),'only the requested category is fetched');
 assert(bank.has('carbine') && !bank.has('step/grass'));
 let last=null;for(let i=0;i<30;i++){const b=bank.pick('carbine',i%3);assert.notEqual(b,last);last=b;}
+
+// A browser that can't decode Opus switches the whole bank to the AAC copies.
+const asked=[];
+globalThis.fetch=async url=>{asked.push(url);return {ok:true,arrayBuffer:async()=>url};};
+const safari=createSoundBank({decodeAudioData:async url=>{if(url.endsWith('.ogg'))throw Error('EncodingError');return {url};}});
+await safari.load('melee');
+assert(safari.has('melee/bat-swing') && safari.pick('melee/bat-swing').url.endsWith('.m4a'),'falls back to AAC');
+const later=asked.length;await safari.load('weapons');
+assert(asked.slice(later).every(u=>u.endsWith('.m4a')),'after one failure only AAC is fetched');
+console.log('PASS Safari AAC fallback');
 console.log('PASS spatial falloff, air absorption, rear shadow, sound delay, Doppler, reverb tails, '+(bytes/1e6).toFixed(2)+' MB of lazy Opus samples');

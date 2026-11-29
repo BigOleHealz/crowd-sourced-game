@@ -10,10 +10,22 @@ export function createSoundBank(context,manifest=soundManifest,base='./audio/sfx
     if(!categories.has(entry.category))categories.set(entry.category,[]);
     categories.get(entry.category).push(name);
   }
-  async function decode(file){
-    const response=await fetch(base+file+'.ogg');
-    if(!response.ok)throw Error('missing '+file);
+  // Ogg Opus is the main format. Browsers that can't decode it (older Safari)
+  // switch to the AAC copies after the first failure.
+  let format='.ogg';
+  async function fetchDecode(file,ext){
+    const response=await fetch(base+file+ext);
+    if(!response.ok)throw Error('missing '+file+ext);
     return context.decodeAudioData(await response.arrayBuffer());
+  }
+  async function decode(file){
+    if(format==='.m4a')return fetchDecode(file,'.m4a');
+    try{return await fetchDecode(file,'.ogg');}
+    catch(error){
+      if(String(error?.message).startsWith('missing'))throw error;
+      format='.m4a';
+      return fetchDecode(file,'.m4a');
+    }
   }
   function load(category){
     if(loading.has(category) || !categories.has(category))return loading.get(category);
