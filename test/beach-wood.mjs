@@ -3,16 +3,17 @@ process.env.GOY_THEFT_AUTO_MAP='brickell';
 const {newExpedition}=await import('../public/expedition.js');
 const {driveRover}=await import('../public/rover.js');
 const {groundHeight}=await import('../public/world.js');
-for(const [id,x,z] of [['01',53,-176],['02',54,-223],['sign-0',9.72,-198],['sign-1',33,-196.28]]){
+// Stand 02 is approached from the south, clear of the beach club.
+for(const [id,x,z,way=1] of [['01',53,-176],['02',54,-223,-1],['sign-0',9.72,-198],['sign-1',33,-196.28]]){
   const world=newExpedition(),r=world.rover;
-  Object.assign(r,{x,z:z+7,y:groundHeight(x,z+7),yaw:0,speed:8,driver:1});
+  Object.assign(r,{x,z:z+7*way,y:groundHeight(x,z+7*way),yaw:way>0?0:Math.PI,speed:8,driver:1});
   for(let n=0;n<65;n++){
     const standing=!world.doors.beachWood?.[id],hp=r.hp;
     driveRover(world,{throttle:1},1/30);
     if(id.startsWith('sign') && standing && world.doors.beachWood?.[id])assert.equal(hp-r.hp,1,id+' strike');
   }
   assert(world.doors.beachWood?.[id],id);
-  assert(r.z<z-2,id+' cleared');
+  assert(way>0?r.z<z-2:r.z>z+2,id+' cleared');
   if(!id.startsWith('sign'))assert(groundHeight(x,z,Infinity,world.doors)<1.01);
   assert(!newExpedition().doors.beachWood);
 }

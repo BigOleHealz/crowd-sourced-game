@@ -39,7 +39,9 @@ const sources = [
   ['sports-male-03', '06a994c0c150beb406b8cfcf274c2e33590df604d54cc7bc3310fb83d30dc3a6'],
   ['female-adult-15', 'e0448de282d123844e871e1d8c207a7a7fe318d0a8bababce7bc76935347d459'],
   // Club Lucero's VIP dancer (civilian-24).
-  ['female-party-01', '749b5b54a36f1a7f2538b73b00a8b61dc1cefe5d2a6f0b286e0a32f24c108c8b']
+  ['female-party-01', '749b5b54a36f1a7f2538b73b00a8b61dc1cefe5d2a6f0b286e0a32f24c108c8b'],
+  // Rural county deputies (civilian-25).
+  ['security-male-01', '1cc1078c0bc2c818f5a92a05d6102ad9f7b5c0bb38eff371c5c913df7074f53b']
 ];
 const sourceDirectory = process.argv[2];
 if (!sourceDirectory) throw new Error('Supply the directory containing the engine GLBs.');
