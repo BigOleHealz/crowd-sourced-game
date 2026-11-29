@@ -4,7 +4,7 @@ import {setImmediate} from 'node:timers/promises';
 import {Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {civilianLooks,civilianScanLooks} from '../public/civilian-style.js';
-import {createCivilianScans} from '../public/civilian-scans.js';
+import {createCivilianScans,scanModelFor,policeScanModels,roleScanModels} from '../public/civilian-scans.js';
 import {fitCharacterScan} from '../public/player-scan.js';
 import {createRangerRig,poseRig} from '../public/ranger-pose.js';
 
@@ -28,10 +28,15 @@ const ready=createCivilianScans({
 const residents=Object.keys(civilianScanLooks);
 assert.equal(residents.length,20);
 assert.deepEqual(new Set(residents.map(id=>civilianScanLooks[id].model)),new Set([1,2,3,4,5]));
-for(const id of [1,'officer-1','rival-marisol','rival-della','rival-mateus','lucero-luz','shipwreck-1']){
+for(const id of [1,'officer-1','rival-mateus','lucero-luz','shipwreck-1']){
   assert.equal(ready({id}),undefined);
 }
-assert.equal(ready({id:'rival-fern',officer:true}),undefined);
+// Officers wear the police scans in the city only; staff and named locals get their own.
+assert.equal(scanModelFor({id:'patrol-1',officer:true},true),policeScanModels.male);
+assert.equal(scanModelFor({id:'patrol-0',officer:true},true),policeScanModels.female);
+assert.equal(scanModelFor({id:'patrol-1',officer:true},false),undefined);
+assert.equal(scanModelFor({id:'bank-elena',venue:'bank'}),undefined);
+for(const [id,model] of Object.entries(roleScanModels))assert.equal(scanModelFor({id}),model);
 assert.equal(ready({id:'rival-fern',lostParts:{leftLeg:{tick:1}}}),undefined);
 assert.equal(requests.size,0);
 
@@ -82,6 +87,25 @@ for(const id of residents){
       skin.getVertexPosition(i,sample);
       assert(sample.toArray().every(Number.isFinite));
       assert(sample.distanceTo(skin.boundingSphere.center)<=skin.boundingSphere.radius,'posed vertex fits the local culling sphere');
+    }
+  }
+}
+for(const model of [...Object.values(policeScanModels),...Object.values(roleScanModels)]){
+  const buffer=await readFile(new URL('../public/civilians/civilian-'+model+'.glb',import.meta.url));
+  const parts=[];
+  (await parser.parseAsync(buffer.buffer.slice(buffer.byteOffset,buffer.byteOffset+buffer.byteLength),'')).scene
+    .traverse(node=>{if(node.isSkinnedMesh)parts.push(node);});
+  assert(parts.length,'role scan '+model+' has a skin');
+  const rig=createRangerRig();fitCharacterScan(rig,parts,'Role scan');rig.tools=[];rig.civilianScan=parts;
+  poseRig(rig,{id:'patrol-1',x:0,y:0,z:0,yaw:0,grounded:true,moving:true},1/60);
+  rig.root.updateMatrixWorld(true);
+  const sample=new Vector3();
+  for(const skin of rig.root.children.filter(node=>node.isSkinnedMesh)){
+    const positions=skin.geometry.getAttribute('position');
+    for(let i=0;i<positions.count;i+=Math.max(1,Math.floor(positions.count/32))){
+      skin.getVertexPosition(i,sample);
+      assert(sample.toArray().every(Number.isFinite));
+      assert(sample.distanceTo(skin.boundingSphere.center)<=skin.boundingSphere.radius,'role scan '+model+' fits its culling sphere');
     }
   }
 }
