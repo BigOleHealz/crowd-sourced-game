@@ -117,9 +117,8 @@ export function dressPalmaArchitecture({stone,metal,glow,box,disc,ball,blade}){
     for(const s of [-1,1])metal.beam(champagne,[-73.76,7.3,z],[-73.76,16.3,z+s*2.6],.15);
   }
 
-  // Rounded bay fascias throw real shadows between the window ribbons. Two gilded
-  // corner sails spring from the roof and split against the sky from the southwest.
-  for(const y of levelY.slice(5,23)){
+  // Rounded bay fascias throw real shadows between the window ribbons up to the penthouse plinth.
+  for(const y of levelY.slice(5,21)){
     for(const z of [32,62]){
       const sign=z<40?-1:1;
       for(let i=0;i<12;i++){
@@ -128,17 +127,8 @@ export function dressPalmaArchitecture({stone,metal,glow,box,disc,ball,blade}){
         quad(stone,limestone,lower(a),lower(b),b,a);
         quad(stone,0x988369,a,b,[b[0],y-.12,z],[a[0],y-.12,z]);
         metal.beam(champagne,a,b,.084,.11);
-        if(y===levelY[5] || y===levelY[12] || y>=levelY[20])glow.beam(0xffce86,lower(a),lower(b),.105);
+        if(y===levelY[5] || y===levelY[12] || y===levelY[20])glow.beam(0xffce86,lower(a),lower(b),.105);
       }
-    }
-  }
-  for(const [cx,cz,dx,dz] of [[-87.7,35,-1,-1],[-75.5,58.5,1,1]]){
-    for(let i=0;i<13;i++){
-      const u=i/12,angle=(u-.5)*1.9,peak=101.55+7.6*Math.pow(Math.abs(2*u-1),1.20);
-      const base=[cx+dx*(u-.5)*1.1,87.55,cz+dz*(u-.5)*4.3];
-      const tip=[cx+dx*(1.25+Math.cos(angle)*1.15),peak,cz+dz*(u-.5)*7.5];
-      blade(metal,i%2?0xc99a59:0xe9c684,base,tip,.99,[dx,0,.25*dz]);
-      glow.beam(0xffdb96,[tip[0]-.21*dx,peak-3.0,tip[2]-.12*dz],tip,.19);
     }
   }
   // The terrace is cantilevered on the NNE corner; its wet belly is entirely outside the bedroom.
