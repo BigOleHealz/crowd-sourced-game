@@ -22,7 +22,7 @@ export function addClubResidents(world,residents){
 export function clubAppearance(actor){
   const p=actor.program;
   const active=actor.onDuty && actor.life.hp>0 && !actor.life.fall && !actor.reaction;
-  return {venue:actor.venue,lookId:actor.lookId,...(active && (p.performer?{performer:p.performer}:
+  return {venue:actor.venue,lookId:actor.lookId,...(active && (p.performer?{performer:p.performer,...(p.danceSince!=null && {danceSince:p.danceSince})}:
     {beachRole:p.beachRole,partyOffset:p.partyOffset,...(p.pouring && {pouring:true})}))};
 }
 
@@ -36,7 +36,10 @@ export function stepClubResidents(world,players,tick,dt){
   if(!actors)return;
   const visitors=[...players.values()],program=lineup(visitors,tick);
   for(const [i,actor] of actors.entries()){
-    const p=program[i];actor.program=p;
+    const p=program[i];
+    // After a private dance the dancer walks back to her podium on foot.
+    if(actor.program?.danceSince!=null && p.danceSince==null)actor.onDuty=false;
+    actor.program=p;
     if(stepRivalLife(actor,tick,dt,world.hp,world)){
       actor.onDuty=false;continue;
     }
@@ -52,7 +55,7 @@ export function stepClubResidents(world,players,tick,dt){
     Object.assign(actor.state,{x:p.x,y:p.y,z:p.z,grounded:true,vy:0,vx:0,vz:0});
   }
   for(const player of visitors){
-    if(player.clubSince!=null && !staffAtWork(world,'lucero-daniel'))leaveClubSeat(player);
+    if(player.clubSince!=null && !staffAtWork(world,'lucero-vera'))leaveClubSeat(player);
     if(player.beachOrder && tick-player.beachOrder.tick<pourTicks && !staffAtWork(world,'beach-club-0'))delete player.beachOrder;
   }
 }
