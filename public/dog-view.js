@@ -1,18 +1,24 @@
 import * as THREE from 'three';
 import {holdWorld} from './ranger-pose.js';
 import {buildDog} from './dog-model.js';
+import {buildScanDog,dogScanReady,loadDogScan,poseScanDog} from './dog-scan.js';
 
 const cordMaterial=new THREE.LineBasicMaterial({color:0x584533});
 const foot=new THREE.Vector3(),palm=new THREE.Vector3(),clip=new THREE.Vector3(),target=new THREE.Vector3();
 const clamp=THREE.MathUtils.clamp;
 
 function dogRig(scene,Batch,dog){
-  const parts=buildDog(scene,Batch,dog),{root}=parts;
+  const parts=dogScanReady()?buildScanDog(scene,dog):buildDog(scene,Batch,dog),{root}=parts;
   const points=new Float32Array(10*3),ropeGeo=new THREE.BufferGeometry();
   ropeGeo.setAttribute('position',new THREE.BufferAttribute(points,3).setUsage(THREE.DynamicDrawUsage));
   const leash=new THREE.Line(ropeGeo,cordMaterial);leash.name='Leash · '+dog.name;leash.frustumCulled=false;scene.add(leash);
   root.position.set(dog.x,dog.y,dog.z);root.rotation.y=-dog.yaw;
   return {...parts,leash,points,phase:0,vertical:0,lastY:dog.y};
+}
+
+function disposeRig(scene,rig){
+  scene.remove(rig.root,rig.leash);rig.leash.geometry.dispose();
+  rig.root.traverse(node=>{if(node.isMesh && !node.geometry.userData.sharedFieldKit && !node.geometry.isSphereGeometry)node.geometry.dispose();});
 }
 
 function smoothPulse(t){
@@ -21,12 +27,18 @@ function smoothPulse(t){
 }
 
 export function dogView(scene,Batch){
-  const models=new Map();
+  const models=new Map();let scanSwapped=false;
   return (dogs,avatars,local,dt,clock,tick)=>{
     const live=new Set();
+    // The scanned dog loads on first sight; procedural dogs stand in until then.
+    if(!scanSwapped && dogScanReady()){
+      scanSwapped=true;
+      for(const rig of models.values())disposeRig(scene,rig);
+      models.clear();
+    }
     for(const dog of dogs??[]){
       if(dog.mode==='removed' || (!dog.hp && dog.deathKind==='blast') || Math.hypot(dog.x-local.x,dog.z-local.z)>65)continue;
-      live.add(dog.id);
+      live.add(dog.id);loadDogScan();
       let rig=models.get(dog.id);if(!rig){rig=dogRig(scene,Batch,dog);models.set(dog.id,rig);}
       const {root,body,neck,tail,legs,ears,jaw,leash,points}=rig,held=dog.mode==='carried',swim=dog.mode==='swimming';
       const flying=dog.mode==='thrown' || dog.mode==='startled',down=dog.mode==='down';
@@ -74,6 +86,7 @@ export function dogView(scene,Batch){
         if(!down && !held){hip.rotation.x+=(rear?-.43:.57)*flinch;knee.rotation.x+=(rear?.49:-.54)*flinch;}
         hip.rotation.z=held?side*(.13+.075*burst):0;
       }
+      if(rig.scan)poseScanDog(rig);
       leash.visible=dog.mode==='leashed' && !!holder?.root.visible;
       if(leash.visible){
         const hand=holder.limbs[0].forearm;
