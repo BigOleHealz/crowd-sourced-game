@@ -79,9 +79,13 @@ assert.equal(supplyGuidance(world,h,2).label,'Delivery complete');
 assert.match(supplyGuidance(world,h,2).action,/Press E to exit the helicopter, then R/);
 assert.match(supplyGuidance(world,h,2,true).action,/Tap Exit helicopter, then Replay in Gear/);
 assert.match(supplyGuidance(world,h,1).action,/Press R for another run/);
+// The run was timed from the first drive and recorded as the first best.
+assert(world.mission.last>5 && world.mission.best===world.mission.last && !world.mission.running);
+assert.match(supplyGuidance(world,h,1).action,/^Three cases delivered\. Run time \d+:\d\d, best \d+:\d\d\. Press R/);
 const landing = {x:h.x,z:h.z};
 replaySupplyRun(world); replaySupplyRun(world); step(2);
 waitStage('pickup'); assert.equal(world.mission.delivered,1);
+assert.equal(world.mission.time,0,'Replay resets the clock');assert(world.mission.best>0,'Replay keeps the best time');
 assert.equal(distance(landing,h),0); assert.equal(h.pilot,2);
 assert.equal(supplyGuidance(world,h,2).label,'Trailhead helipad');
 console.log('Supply route, cargo recovery, completion and replay passed' + (combined ? ' with real rover and flight physics.' : ' with real flight physics.'));
