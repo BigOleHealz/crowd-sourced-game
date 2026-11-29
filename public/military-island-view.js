@@ -4,6 +4,7 @@ import {militaryIsland,militaryShore,militaryShoreDistance,onMilitaryBridgeDeck,
 import {militaryShoreBedHeight,militaryShoreRocks} from './brickell-map.js';
 import {militaryFenceView} from './military-fence-view.js';
 import {addShoreBoulders} from './shore-rock-view.js';
+import {addMilitaryBase} from './military-base-view.js';
 
 function addRockShore(base){
   // Match the reef's two-metre grid so the exposed bank has no collision seam.
@@ -45,8 +46,9 @@ export function addMilitaryIsland(scene,Batch){
     const tint=new THREE.Color(color),index=positions.length/3;
     positions.push(x,y,z);colors.push(tint.r,tint.g,tint.b);return index;
   };
-  const center=addVertex(-191.5,.8,-230,0x69766a);
-  const rim=militaryShore.map(([x,z],i)=>addVertex(x,.8,z,i%2?0x788172:0x69776a));
+  // Sun-bleached base turf; the paved zones are laid over it.
+  const center=addVertex(-191.5,.8,-230,0x6f7656);
+  const rim=militaryShore.map(([x,z],i)=>addVertex(x,.8,z,i%2?0x7a7d5c:0x6c7453));
   for(let i=0;i<rim.length;i++)indices.push(center,rim[(i+1)%rim.length],rim[i]);
   for(let i=0;i<rim.length;i++){
     const j=(i+1)%rim.length,[x,z]=militaryShore[i],[nx,nz]=militaryShore[j];
@@ -72,7 +74,7 @@ export function addMilitaryIsland(scene,Batch){
     block(0xf4f1e6,(militaryRunway.west+militaryRunway.east)/2,.861,z,.25,.014,4);
   for(const z of [militaryRunway.north+5,militaryRunway.south-5])for(const x of [-231,-228,-225,-222,-219])
     block(0xf4f1e6,x,.864,z,1.35,.014,2.8);
-  for(const h of militaryHangars)block(0x354b48,h.x,.84,h.z,h.w,.08,h.d);
+  for(const h of militaryHangars)block(0x6a6c66,h.x,.84,h.z,h.w,.08,h.d);
   if(typeof window!=='undefined')new GLTFLoader().load(new URL('./j-type-hangar.glb',import.meta.url).href,({scene:model})=>{
     // The GLB converts its Z-up source to Y-up. Turn its long axis toward the taxiway.
     model.rotation.y=-Math.PI/2;
@@ -125,5 +127,6 @@ export function addMilitaryIsland(scene,Batch){
   const structures=blocks.mesh(base,new THREE.MeshLambertMaterial({vertexColors:true}));
   structures.userData.impactSurface='solid';
   box.dispose();
-  return updateFence;
+  const updateBase=addMilitaryBase(base,Batch);
+  return doors=>{updateFence(doors);updateBase();};
 }
