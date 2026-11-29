@@ -12,7 +12,7 @@ export function buildingInteriorView(scene,Batch){
   const windowRooms=windowRoomView(scene,Batch,interiorPlans);
   const geometry=new THREE.BoxGeometry(),material=new THREE.MeshLambertMaterial();
   const buffer=new THREE.InstancedMesh(geometry,material,980);
-  buffer.userData.interiorFixtures=true;buffer.frustumCulled=false;buffer.count=0;scene.add(buffer);
+  buffer.userData.interiorFixtures=buffer.userData.breachInterior=true;buffer.frustumCulled=false;buffer.count=0;scene.add(buffer);
   const temp=new THREE.Object3D(),color=new THREE.Color();
   const smooth=new Map(),sliding=new Set();
   const atlas=document.createElement('canvas');atlas.width=512;atlas.height=128;
@@ -20,7 +20,7 @@ export function buildingInteriorView(scene,Batch){
   ink.fillStyle='#f0e6bc';ink.font='bold 66px Arial';ink.textAlign='center';ink.fillText('ELEVATOR',256,89);
   const tex=new THREE.CanvasTexture(atlas);tex.colorSpace=THREE.SRGBColorSpace;
   const labels=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.22,.30),new THREE.MeshBasicMaterial({map:tex}),36);
-  labels.userData.interiorFixtures=true;labels.count=0;labels.frustumCulled=false;scene.add(labels);
+  labels.userData.interiorFixtures=labels.userData.breachInterior=true;labels.count=0;labels.frustumCulled=false;scene.add(labels);
   const crest=document.createElement('canvas');crest.width=512;crest.height=256;
   const pen=crest.getContext('2d');pen.fillStyle='#3a2334';pen.fillRect(0,0,512,256);
   pen.strokeStyle='#b69b69';pen.lineWidth=2;pen.strokeRect(8,8,496,240);pen.strokeRect(16,16,480,224);

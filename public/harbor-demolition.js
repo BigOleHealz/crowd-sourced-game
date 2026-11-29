@@ -8,7 +8,9 @@ import {ramHouse} from './residential-falls.js';
 // storeys stay intact until later impacts remove their own support.
 export function breachHarborHouse(doors,at,direction,radius=2.15){
   const home=houseAtPoint(at.x,at.z,.55);
-  if(!home?.id.startsWith('harbor-') || doors.houseRuins?.[home.id] ||
+  // The estates keep their own bay system (estate-damage.js); every other
+  // home shares the tank's wall cells and whole-house fall.
+  if(!home || home.estate!=null || doors.houseRuins?.[home.id] ||
     at.y<cutGrid.low-.45 || at.y>cutGrid.high+.45)return null;
   const radius2=radius*radius,removed=[];
   for(const cell of houseSupportCells(home.id)){

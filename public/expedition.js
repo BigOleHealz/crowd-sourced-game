@@ -682,11 +682,10 @@ export function advanceMissiles(world,players,npcs,tick) {
     if (CITY && (hit.blocked || hit.hitKind==='glass')) {
       const cell=breachTower(MAP.buildings,world.doors,hit.to);
       if (cell!=null) world.rules?.damageProperty(scoreAtLaunch.get(m)?.team,hit.to,'tower:'+cell,'Tower structure',31_250);
-      if(m.source==='handLauncher'){
-        const breach=breachHarborHouse(world.doors,hit.to,direction);
-        if(breach)for(const id of breach.cells)
-          world.rules?.damageProperty(scoreAtLaunch.get(m)?.team,hit.to,'wall:'+id,'Wall section',5_000);
-      }
+      // Every missile, not only the shoulder launcher, opens house walls.
+      const breach=breachHarborHouse(world.doors,hit.to,direction);
+      if(breach)for(const id of breach.cells)
+        world.rules?.damageProperty(scoreAtLaunch.get(m)?.team,hit.to,'wall:'+id,'Wall section',5_000);
     }
     if(CITY && (hit.blocked || hit.hitKind==='glass') && breachEstate(world.doors,hit.to)){
       world.rules?.damageProperty(scoreAtLaunch.get(m)?.team,hit.to,'wall:'+world.doors.estateBreaches.at(-1),'Estate wall',250_000);

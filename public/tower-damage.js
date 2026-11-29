@@ -53,6 +53,47 @@ function lostCells(ids){
   if(!set || set.size!==ids.length){set=new Set(ids);breachSets.set(ids,set);}
   return set;
 }
+// Skyscrapers are reinforced versions of the Lantern Point estates. An estate
+// bay drops its floors once two of its supports go; a tower's structural bay
+// is a 2x2 quarter of the storey and needs all four of its bays blown out.
+// Its frame then bridges the gouge: only the next two storeys of that quarter
+// cave in. The whole tower still falls only when a full storey is gone.
+export const caveStoreys=2;
+const quarterOf=id=>(id%baysAcross>=baysAcross/2?1:0)+(Math.floor(id%baysPerFloor/baysAcross)>=baysAcross/2?2:0);
+function quarterCells(b,row,quarter){
+  const half=baysAcross/2,cells=[];
+  for(let j=0;j<half;j++)for(let i=0;i<half;i++)
+    cells.push(b.towerId*towerStride+row*baysPerFloor+(quarter&1)*half+i+((quarter>>1)*half+j)*baysAcross);
+  return cells;
+}
+const storeys=b=>Math.ceil(b.eave/bandHeight);
+// Cave-ins are stored as the struck quarter (tower, storey, quarter); the
+// voided bays above it are derived so snapshots stay small.
+export function caveInCells(b,cave){
+  const row=Math.floor(cave%towerStride/baysPerFloor),quarter=cave%baysPerFloor,cells=[];
+  for(let r=row+1;r<=row+caveStoreys && r<storeys(b);r++)cells.push(...quarterCells(b,r,quarter));
+  return cells;
+}
+export function towerVoids(buildings,doors){
+  const voids=new Set();
+  for(const cave of doors?.towerCaveIns??[]){
+    const b=buildings.find(b=>b.towerId===Math.floor(cave/towerStride));
+    if(b)for(const id of caveInCells(b,cave))voids.add(id);
+  }
+  return voids;
+}
+function fullStorey(b,set){
+  for(let row=0;row<storeys(b);row++){
+    if(towerBase+(row+1)*bandHeight>=b.base+b.eave)break;
+    let i=0;
+    while(i<baysPerFloor && set.has(b.towerId*towerStride+row*baysPerFloor+i))i++;
+    if(i===baysPerFloor)return true;
+  }
+  return false;
+}
+function cellOffset(id){
+  return {x:(id%baysAcross+.5)/baysAcross-.5,z:(Math.floor(id%baysPerFloor/baysAcross)+.5)/baysAcross-.5};
+}
 export function breachTower(buildings,doors,point) {
   for(const b of buildings){
     const cell=towerCell(b,point.x,point.y,point.z);
@@ -60,21 +101,33 @@ export function breachTower(buildings,doors,point) {
     const lost=doors.towerBreaches??=[],set=lostCells(lost);
     if(set.has(cell))return null;
     lost.push(cell);set.add(cell);
-    const floor=cell-cell%baysPerFloor;
-    if(towerCellBounds(b,cell).y1 < b.base+b.eave){
-      let i=0;
-      while(i<baysPerFloor && set.has(floor+i))i++;
-      if(i===baysPerFloor){
-        const missing=lost.filter(id=>Math.floor(id/towerStride)===b.towerId);
-        const direction=damageDirection(missing.map(id=>({
-          x:(id%baysAcross+.5)/baysAcross-.5,
-          z:(Math.floor(id%baysPerFloor/baysAcross)+.5)/baysAcross-.5,
-        })));
-        (doors.towerDirections??={})[b.towerId]=direction;
-        (doors.structureFalls??=[]).push({key:'tower-'+b.towerId,tower:b.towerId,age:0,missing,direction});
-        (doors.collapsedTowers??=[]).push(b.towerId);
-        doors.towerBreaches=lost.filter(id=>Math.floor(id/towerStride)!==b.towerId);
+    const row=Math.floor(cell%towerStride/baysPerFloor),quarter=quarterOf(cell);
+    const cave=b.towerId*towerStride+row*baysPerFloor+quarter;
+    const voided=quarterCells(b,row,quarter).every(id=>set.has(id)) && !doors.towerCaveIns?.includes(cave)
+      ? caveInCells(b,cave).filter(id=>!set.has(id)) : [];
+    for(const id of voided){lost.push(id);set.add(id);}
+    // Bays brought down by a cave-in, as opposed to struck, stay listed so
+    // the eventual fall still leans toward the struck side.
+    if(voided.length)(doors.towerFallen??=[]).push(...voided);
+    if(fullStorey(b,set)){
+      // Direction follows the bays that were actually struck, not the voids.
+      const fallen=new Set(doors.towerFallen);
+      const mine=lost.filter(id=>Math.floor(id/towerStride)===b.towerId);
+      const direction=damageDirection(mine.filter(id=>!fallen.has(id)).map(cellOffset));
+      (doors.towerDirections??={})[b.towerId]=direction;
+      (doors.structureFalls??=[]).push({key:'tower-'+b.towerId,tower:b.towerId,age:0,missing:mine,direction});
+      (doors.collapsedTowers??=[]).push(b.towerId);
+      doors.towerBreaches=lost.filter(id=>Math.floor(id/towerStride)!==b.towerId);
+      for(const key of ['towerCaveIns','towerFallen'])if(doors[key]){
+        doors[key]=doors[key].filter(id=>Math.floor(id/towerStride)!==b.towerId);
+        if(!doors[key].length)delete doors[key];
       }
+    }else if(voided.length){
+      (doors.towerCaveIns??=[]).push(cave);
+      const ground=Math.max(b.base,towerBase+row*bandHeight);
+      // The corner slumps outward, away from the intact frame.
+      const direction=damageDirection([{x:quarter&1?1:-1,z:quarter&2?1:-1}]);
+      (doors.structureFalls??=[]).push({key:'cave-'+cave,caveTower:b.towerId,age:0,cells:voided,ground,direction});
     }
     return cell;
   }

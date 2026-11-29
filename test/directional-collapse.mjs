@@ -14,7 +14,8 @@ function collapse(side){
   return doors;
 }
 for(const side of [-1,1]){
-  const doors=collapse(side),event=doors.structureFalls[0];
+  const doors=collapse(side),event=doors.structureFalls.find(e=>e.tower!=null);
+  assert.equal(doors.structureFalls.filter(e=>e.caveTower!=null).length,3,'three blown-out quarters cave in before the storey goes');
   assert.deepEqual(event.direction,{x:side,z:0});
   const plan=collapsePlan(event,MAP.buildings),replay=collapsePlan(structuredClone(event),MAP.buildings);
   assert.deepEqual(plan,replay);
