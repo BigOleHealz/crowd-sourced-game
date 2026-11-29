@@ -1345,7 +1345,9 @@ export function createScene(canvas) {
   const helicopterModels=Object.fromEntries(helicopterKinds.filter(kind=>CITY || kind==='heli').map(kind=>[kind,fieldHelicopter(scene,material,shadowMap,panorama)]));
 
   scene.add(camera);
-  const updateSpears=CITY?spearfishingView(scene):null;
+  // A speared fish leaves a small, short-lived cloud where the spear struck it.
+  const updateSpears=CITY?spearfishingView(scene,last=>swimmerImpacts.event({to:last.to,tick:last.tick,
+    waterline:MAP.waterY,size:last.catch.trophy?.55:.38,id:last.tick},last.tick)):null;
   const drawCapsules=airborneCapsules(scene,Batch);
   const sightModels=carriedEquipment(camera,scene,Batch);
   // Keep the Colt's iron sight centered on the aim dot without crowding the camera.
@@ -1905,7 +1907,7 @@ export function createScene(canvas) {
     }
     updateGulls?.(world.gulls,local,world.simTick,dt);
     updateDogSpray?.(world.sharks,local,world.dogs,attackTick);
-    updateFish?.(camera.position,attackTick,world.spearedFish);
+    updateFish?.(camera.position,attackTick,world.spearedFish,world.fishStartle);
     updateSpears?.(players,local,view.spearSight,attackTick,avatars.get(local.id));
     updateDolphins?.(world.dolphins,local,world.simTick,dt);
     swimmerImpacts.frame(local,dt);

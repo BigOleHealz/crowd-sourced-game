@@ -130,7 +130,7 @@ export function reefFishView(scene,waterY) {
       mesh.material=asset.material;
     }).catch(error=>console.warn('Coral fish asset failed to load',error));
   }
-  return (viewer,tick,spearedFish)=>{
+  return (viewer,tick,spearedFish,startled)=>{
     const seconds=tick/30;
     for(const {mesh,schools,clock} of schoolsBySpecies.values()){
       let count=0;
@@ -139,7 +139,7 @@ export function reefFishView(scene,waterY) {
           if((viewer.x-school.x)**2+(viewer.z-school.z)**2>32**2)continue;
           for(let i=0;i<school.count;i++){
             if(spearedFish?.[reefFishKey(index,i)]>tick)continue;
-            fishPose(school,i,seconds,pose);
+            fishPose(school,i,seconds,pose,startled?.[index]);
             dummy.position.set(pose.x,waterY-pose.depth,pose.z);
             dummy.rotation.set(0,pose.yaw,pose.roll,'YXZ');
             dummy.scale.setScalar(pose.scale);dummy.updateMatrix();
