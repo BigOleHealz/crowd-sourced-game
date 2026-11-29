@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {fishPose,fishSchools,fishSpecies} from '../public/reef-fish.js';
+import {fishPose,fishSchools,fishSpecies,startleSeconds,trophyScale} from '../public/reef-fish.js';
 import {reefFishKey,spearOrigin,spearCast,spearRange,clearReturnedFish} from '../public/spearfishing.js';
 
 const sea=-.14,deep=()=>-8,tick=34,school=fishSchools[2],spec=fishSpecies[school.species];
@@ -77,3 +77,46 @@ for(const kind of ['shark','dolphin','manatee']){
   assert.equal(hunter.spearfishing.last.hitKind,'shark');
 }
 console.log('PASS shark, dolphin and manatee spear damage, death, hit replication and no extra points.');
+
+// Species value, trophies and personal bests.
+{
+  const barracuda=fishSchools.findIndex(s=>s.species==='great-barracuda');
+  const school=fishSchools[barracuda],spec=fishSpecies[school.species];
+  let fish=0,t=500;
+  // Pick the largest barracuda so the shot is a trophy.
+  for(let j=1;j<school.count;j++)if(fishPose(school,j,0).scale>fishPose(school,fish,0).scale)fish=j;
+  const p=fishPose(school,fish,t/30),hunter=diver(),w={};
+  Object.assign(hunter.state,{x:p.x,y:sea-p.depth-.45,z:p.z+1.15,swimDepth:p.depth-.27});
+  assert(spearCast(w,hunter,aim,t,sea,deep));
+  const caught=hunter.spearfishing.last.catch;
+  assert.equal(caught?.species,'great-barracuda');
+  const cm=Math.round(spec.length*p.scale*100),trophy=p.scale>=trophyScale;
+  assert.equal(caught.points,Math.round(cm*spec.value*(trophy?1.5:1)));
+  assert(spec.value>fishSpecies['coral-fish'].value,'barracuda is worth more per centimetre');
+  assert.equal(!!caught.trophy,trophy);
+  assert(!caught.best,'the first fish of a species is not announced as a new best');
+  assert.equal(hunter.spearfishing.best['great-barracuda'],cm);
+}
+
+// A spear startles nearby schools: they bolt away, then settle back on their loop,
+// and the server's hit test uses the same startled poses that clients draw.
+{
+  const w={},hunter=diver(),i=2,s=fishSchools[i];
+  Object.assign(hunter.state,{x:s.x,y:sea-s.depth-.45,z:s.z+5,swimDepth:s.depth-.27});
+  assert(spearCast(w,hunter,{...aim,aimYaw:Math.PI},tick,sea,deep),'shot pointing away still startles');
+  const startle=w.fishStartle?.[i];
+  assert(startle && startle.tick===tick,'the nearby school is startled');
+  assert(!w.fishStartle[fishSchools.findIndex(x=>Math.hypot(x.x-s.x,x.z-s.z)>60)],'distant schools stay calm');
+  const calm=fishPose(s,0,tick/30+.7),fled=fishPose(s,0,tick/30+.7,{},startle);
+  const before=Math.hypot(calm.x-startle.x,calm.z-startle.z),after=Math.hypot(fled.x-startle.x,fled.z-startle.z);
+  assert(after>before+.5,'fish bolt away from the spear');
+  const settled=fishPose(s,0,tick/30+startleSeconds,{},startle),loop=fishPose(s,0,tick/30+startleSeconds);
+  assert.deepEqual(settled,loop,'the school returns to its loop');
+  assert.deepEqual(fishPose(s,0,tick/30,{},startle),fishPose(s,0,tick/30),'no jump at the moment of the startle');
+  // Repeated shots while fleeing keep the original escape.
+  assert(spearCast(w,hunter,{...aim,seq:2,aimYaw:Math.PI},tick+31,sea,deep));
+  assert.equal(w.fishStartle[i],startle);
+  clearReturnedFish(w,tick+startleSeconds*30);
+  assert.equal(w.fishStartle,undefined,'expired startles are dropped from the snapshot');
+}
+console.log('PASS species value, trophies, personal bests and school startles shared by the hit test and view.');

@@ -721,7 +721,7 @@ function tick() {
     return;
   }
   setRoadOccupantContext(world,npcs,ticks);
-  if(world.spearedFish)clearReturnedFish(world,ticks);
+  if(world.spearedFish || world.fishStartle)clearReturnedFish(world,ticks);
   stepVehicleFuel(world,step);
   stepDrawbridges(world,bridges,step);
   if(CITY && players.size) {

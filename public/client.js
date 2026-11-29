@@ -856,6 +856,7 @@ function connect() {
       scene.showShots(shots,m.simTick);
       audio.events(world,authoritative,roverView?.yaw ?? camera.yaw,shots,lighting.value);
       audio.melee?.(m.players,m.simTick,authoritative,roverView?.yaw ?? camera.yaw);
+      if(CITY)audio.spears?.(m.players,m.simTick,authoritative,roverView?.yaw ?? camera.yaw);
       const arrival=performance.now(),sim=Number.isFinite(m.simTick)?m.simTick*step*1000:arrival;
       if(!samples.length || sim<samples.at(-1).sim){samples=[];snapshotClock.reset(sim,arrival);}
       else snapshotClock.accept(sim,arrival);
@@ -1346,9 +1347,10 @@ function updateEquipment(local) {
     const recent=last && world.simTick-last.tick<100;
     if(recent && last.catch){
       const fish=last.catch;
-      prompt.textContent='Caught '+fishSpecies[fish.species].name+' · '+fish.lengthCm+' cm · +'+fish.points+' pts';
+      prompt.textContent=(fish.trophy?'Trophy ':'Caught ')+fishSpecies[fish.species].name+' · '+fish.lengthCm+' cm'+
+        (fish.best?' · New best':'')+' · +'+fish.points+' pts'+tally;
     }else if(recent && last.hitKind)prompt.textContent='Hit '+last.hitKind+(last.hitDead?' · Defeated':' · '+last.hitHp+' HP left')+tally;
-    else if(recent)prompt.textContent='Miss · Aim at nearby fish or wildlife'+tally;
+    else if(recent)prompt.textContent='Miss · The school scattered · Wait for it to settle'+tally;
     else if(!sharkNearby)prompt.textContent=(touch.active?'Aim at a fish · Tap Spear':'Aim at a fish · F or click to spear')+tally;
   }
   if(local.swimming && local.outOfAir)prompt.textContent='Out of air · Surfacing';

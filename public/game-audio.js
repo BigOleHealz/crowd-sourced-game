@@ -279,10 +279,22 @@ export function createGameAudio(button,slider,level,caption) {
   function melee(actors,tick,listener,yaw){
     meleeSounds.step(actors,tick,listener,(name,point,gain,seq)=>burst(name,point,listener,yaw,.78*gain,seq));
   }
+  // A spear throw thumps out of the band; a catch lands with a soft wet impact.
+  const heardSpears=new Map();
+  function spears(players,tick,listener,yaw){
+    for(const who of players??[]){
+      const last=who.spearfishing?.last;
+      if(!last || heardSpears.get(who.id)===last.tick)continue;
+      heardSpears.set(who.id,last.tick);
+      if(tick-last.tick>12)continue;
+      burst('water-pop',last.from,listener,yaw,.62,last.tick);
+      if(last.catch)burst('marine-impact',last.to,listener,yaw,.5,last.tick);
+    }
+  }
   function reset(world) {
     bankSerial=world?.bank?.serial??0;pendingBankClip=false;bankVoiceUntil=0;
     courtSounds.reset(world?.basketball);
-    meleeSounds.reset();
+    meleeSounds.reset();heardSpears.clear();
     previousRides=world?.rides;
     previousDogs=world?.dogs;
     thefts.reset(world?.dogs);ownerLine.stop();clearTimeout(captionTimer);
@@ -673,5 +685,5 @@ export function createGameAudio(button,slider,level,caption) {
     settings.muted=!settings.muted;
     save();
   }
-  return {unlock,reset,events,melee,engines,trafficEngines,patrolSiren,roadTires,jetEngine,tankEngine,yachtEngine,toggleMute};
+  return {unlock,reset,events,melee,spears,engines,trafficEngines,patrolSiren,roadTires,jetEngine,tankEngine,yachtEngine,toggleMute};
 }
