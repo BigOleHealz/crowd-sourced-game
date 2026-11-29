@@ -4,6 +4,8 @@ import {atVolleyballCourt,ballRadius,canServeVolleyball,courtHalfLength,courtHal
   courtSide,nearbyVolleyballCourt,netTop,sampleVolleyball,sideSign,slotSide,spikeRecovery,spikeWindup,volleyballMember,
   volleyballRallyContact,volleyballServiceSpot,volleyballStrikeKind} from './public/volleyball-court.js';
 
+// Each human on the winning side who played at least prizeEffort points is paid.
+export const volleyballPrize=30,prizeEffort=5,longRally=8;
 const pointsToWin=11,pointPause=66,npcServeDelay=62,humanServeDelay=435;
 const athleteNames=['Mina','Nico','Rafa','Camila','Lea','Sam','Cleo','Marcos'];
 const slots=[0,1,2,3];
@@ -20,8 +22,9 @@ export function createVolleyball(eligible,random=Math.random){
       return {id:'volley-'+index+'-'+slot,name:athleteNames[4*index+slot],slot,
         x,z,y:sandHeight(x,z),hp:100,yaw:slotSide(slot)?0:Math.PI,moving:false,sprint:false,grounded:true};
     }),
-    server:index*2,flight:null,until:0,hits:0,
+    server:index*2,flight:null,until:0,hits:0,callout:null,best:0,points:0,
   }));
+  const played=state.map(()=>new Map());
   const rosters=state.map(game=>courtRoster(game.athletes));
   const pending=state.map(()=>Array(4).fill(null)),cooldown=new Map();
 
@@ -30,12 +33,27 @@ export function createVolleyball(eligible,random=Math.random){
     const humans=team.filter(slot=>game.players[slot]!=null);
     const choices=humans.length?humans:team;
     game.server=choices[(game.score[0]+game.score[1])%choices.length];
-    game.phase='serve';game.flight=null;game.hits=0;game.reason=null;game.winner=null;
+    game.phase='serve';game.flight=null;game.hits=0;game.reason=null;game.winner=null;game.callout=null;
     game.drop=null;
     game.until=tick+(humans.length?humanServeDelay:npcServeDelay);
   }
 
+  // Name the moment: an untouched serve, a spike that lands, or a long rally.
+  function callout(game,winner,reason){
+    const last=game.flight;
+    if(!last)return null;
+    const touches=game.hits,lastSide=slotSide(last.slot);
+    if(reason==='Ball down' && lastSide===winner){
+      if(touches===1)return 'Ace';
+      if(game.lastKind==='spike')return 'Kill';
+    }
+    return touches>=longRally?'Long rally · '+touches+' touches':null;
+  }
   function point(game,winner,reason,tick,ball){
+    game.callout=callout(game,winner,reason);
+    game.best=Math.max(game.best,game.hits);
+    game.points++;
+    for(const id of game.players)if(id!=null)played[state.indexOf(game)].set(id,(played[state.indexOf(game)].get(id)??0)+1);
     game.score[winner]++;
     game.winner=winner;game.reason=reason;
     const high=game.score[winner],lead=high-game.score[1-winner];
@@ -69,7 +87,7 @@ export function createVolleyball(eligible,random=Math.random){
     }
     game.flight={tick,duration,from,to,lift,slot};
     if(kind!=='spike')game.swings[slot]={tick,kind,x:contact?.x??toX,z:contact?.z??toZ};
-    game.phase='rally';game.hits++;
+    game.phase='rally';game.hits++;game.lastKind=kind;
   }
 
   function queueSpike(game,index,slot,tick,ball){
@@ -174,9 +192,23 @@ export function createVolleyball(eligible,random=Math.random){
       if(id!=null && (!player || !eligible(world,player) || !atVolleyballCourt(player.state,court,3.1)))leave(id,tick);
       if(game.players[slot]==null && !game.athletes[slot].sidelined)moveAthlete(court,game,slot,tick,dt);
     }
+    if(game.phase==='game' && !game.paid){
+      game.paid=true;
+      const prizes=[];
+      for(const slot of teamSlots(game.winner)){
+        const player=players.get(game.players[slot]);
+        if(player && (played[index].get(player.id)??0)>=prizeEffort && world.trading){
+          world.trading.award(player,volleyballPrize,tick,'Won '+game.score[game.winner]+'–'+game.score[1-game.winner]+' at beach volleyball · +$'+volleyballPrize);
+          prizes.push(player.id);
+        }
+      }
+      game.prize=prizes.length?volleyballPrize:0;
+    }
     if(game.phase==='game' || game.phase==='point'){
       if(tick<game.until)return;
-      if(game.phase==='game')game.score=[0,0];
+      if(game.phase==='game'){
+        game.score=[0,0];game.best=0;game.points=0;game.paid=false;game.prize=0;played[index].clear();
+      }
       prepare(game,game.winner,tick);
       return;
     }

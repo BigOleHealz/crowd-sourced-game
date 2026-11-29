@@ -136,3 +136,31 @@ for(const kind of ['Dig','Spike']){
 }
 
 console.log('PASS NPC rallies, independent courts, human serves, returns, digs and spikes, scoring, touch actions, roster limits, departures, and net failure.');
+
+{
+  // Pickup games call out aces, kills and long rallies, and pay the winners who played.
+  const {game,world,until,player}=fixture();
+  const paid=[];
+  world.trading={award:(p,amount,tick,message)=>paid.push({id:p.id,amount,message})};
+  const a=player(1,0,0),b=player(2,0,2);
+  a.request('join');b.request('join');
+  const court=game.state[0],calls=new Set();
+  until(()=>{
+    // The second court is NPC-only, so its rallies produce real plays to call.
+    const npc=game.state[1];
+    if(npc.phase==='point' && npc.callout)calls.add(npc.callout.split(' ·')[0]);
+    return court.phase==='game' && court.paid;
+  },60000);
+  assert.equal(court.prize,30);
+  const winner=court.winner===0?1:2;
+  assert.deepEqual(paid.map(p=>[p.id,p.amount]),[[winner,30]],'Only the winning human is paid, once');
+  assert.match(paid[0].message,/^Won \d+–\d+ at beach volleyball · \+\$30$/);
+  const hud=volleyballHud(world,players(winner).state,winner,true);
+  assert.match(hud.detail,/^You win \d+–\d+ · \+\$30$/);
+  until(()=>court.phase==='serve',400);
+  assert.deepEqual(court.score,[0,0]);
+  assert.equal(court.paid,false);
+  assert(calls.size>0,'At least one point earns a callout');
+  console.log('Volleyball callouts '+[...calls].join(', ')+' and a single winner payout passed');
+  function players(id){return id===1?a.player:b.player;}
+}
