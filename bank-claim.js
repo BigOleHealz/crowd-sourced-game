@@ -1,5 +1,5 @@
 import {atBankDesk,inBankLobby,bankStanding,bankAlarmSeconds,bankHandoffSeconds,bankCooldownSeconds,bankPayout} from './public/bank-rules.js';
-import {atVaultDoor,lootInReach,vaultLoot,inVault,inBranch,dropOffAt,bagValue,bagCapacity,vaultDoorCenter,
+import {atAlarmPanel,silentSeconds,hostageSeconds,escalateSeconds,atVaultDoor,lootInReach,vaultLoot,inVault,inBranch,dropOffAt,bagValue,bagCapacity,vaultDoorCenter,
   drillSeconds,drillJams,fuseSeconds,vaultOpenSeconds,vaultLockSeconds,grabSeconds,chargeRadius,chargeDamage} from './public/bank-vault.js';
 import {canUseInventory} from './harbor-trade.js';
 
@@ -7,12 +7,14 @@ import {canUseInventory} from './harbor-trade.js';
 // Owner and wanted-session references stay private, so a reused player id or a
 // fresh Police opt-in cannot inherit somebody else's handoff or dispatch.
 export function createBank({damage}={}){
-  const vault={phase:'sealed',since:0,seconds:0,progress:0,method:null,loot:0,opener:null};
-  const state={phase:'ready',since:0,seconds:0,serial:0,claimant:null,pursuit:false,outcome:null,vault};
+  const vault={phase:'sealed',since:0,seconds:0,progress:0,method:null,loot:0,opener:null,alarm:false,silent:false};
+  const state={phase:'ready',since:0,seconds:0,serial:0,claimant:null,pursuit:false,outcome:null,vault,hostages:'calm'};
   let owner=null,dispatch=null,deadline=0,reopens=0;
   // Vault work is shared: anyone may restart the drill or bag loot.
   let drilled=0,vaultDeadline=0;
-  const crews=new Set(),grabs=new Map(),carriers=new Set();
+  const crews=new Set(),grabs=new Map(),carriers=new Set(),robbers=new Set(),pending=new Set();
+  // Silent jobs trip the alarm late; hostages bolt once left alone.
+  let alarmAt=0,lastWatched=0,nextEscalation=0;
 
   function phase(name,tick,seconds=0){
     state.phase=name;state.since=tick;state.seconds=seconds;deadline=tick+seconds*30;
@@ -30,11 +32,26 @@ export function createBank({damage}={}){
     return !!p.wallet && canUseInventory(world,p) && bankStanding(world) && atBankDesk(p.state);
   }
   // Police follow each robber's own setting, plus an explicit opt-in.
-  function report(world,p,input,tick,kind='bank'){
+  function report(world,p,input,tick,kind='bank',defer=false){
     if(input.pursuit===true)world.wanted?.set(p,true);
+    robbers.add(p);lastWatched=tick;
     const session=world.wanted?.session(p);
-    if(session){world.wanted.record(session,kind,tick);crews.add(p);}
+    if(session && defer)pending.add(p);
+    else if(session){world.wanted.record(session,kind,tick);crews.add(p);}
     return session;
+  }
+  function soundAlarm(world,tick){
+    if(vault.alarm)return;
+    vault.alarm=true;nextEscalation=tick+escalateSeconds*30;
+    for(const p of pending){
+      const session=world.wanted?.session(p);
+      if(session){world.wanted.record(session,'bank',tick);crews.add(p);}
+    }
+    pending.clear();
+  }
+  // Each robber with Police on takes extra heat, such as witnesses talking.
+  function heat(world,kind,tick){
+    for(const p of crews){const session=world.wanted?.session(p);if(session)world.wanted.record(session,kind,tick);}
   }
   function setOpen(world,tick,method){
     vault.method=method;vault.progress=100;
@@ -68,9 +85,16 @@ export function createBank({damage}={}){
       }
       if(vault.phase!=='sealed' || input.serial!==state.serial)return;
       state.serial++;vault.opener=p.id;vault.loot=0;drilled=0;vault.progress=0;
-      report(world,p,input,tick);
+      // A cut alarm keeps the drill quiet for a while; a charge is never quiet.
+      const quiet=vault.silent && input.action==='drill';
+      report(world,p,input,tick,'bank',quiet);
+      if(quiet)alarmAt=tick+silentSeconds*30;else soundAlarm(world,tick);
       if(input.action==='drill'){vault.method='drill';vaultPhase('drilling',tick);}
       else{vault.method='charge';vaultPhase('fuse',tick,fuseSeconds);}
+      return;
+    }
+    if(input.action==='cut'){
+      if(atAlarmPanel(p.state) && vault.phase==='sealed' && !vault.silent && !vault.alarm){vault.silent=true;robbers.add(p);}
       return;
     }
     if(input.action==='grab'){startGrab(world,p,input,tick);return;}
@@ -79,6 +103,7 @@ export function createBank({damage}={}){
       owner=p;state.serial++;state.claimant=p.id;state.outcome=null;
       // Only this explicit client choice may turn Police on.
       dispatch=report(world,p,input,tick);
+      lastWatched=tick;
       state.pursuit=!!dispatch;
       phase('alarm',tick,bankAlarmSeconds);
     }else if(input.action==='collect' && owner===p && state.phase==='handoff' && tick<deadline){
@@ -103,7 +128,7 @@ export function createBank({damage}={}){
       vault.seconds=Math.max(0,Math.ceil((vaultDeadline-tick)/30));
       // The time lock waits for an empty vault so nobody is sealed inside.
       if(tick>=vaultDeadline && tick%15===0 && ![...players.values()].some(p=>inVault(p.state))){
-        delete world.doors.bankVault;vault.opener=null;
+        delete world.doors.bankVault;vault.opener=null;vault.alarm=false;vault.silent=false;pending.clear();robbers.clear();
         vaultPhase('locked',tick,vaultLockSeconds);
       }
     }else if(vault.phase==='locked'){
@@ -124,6 +149,12 @@ export function createBank({damage}={}){
     }
     // Keep each robber's reported location live while they are in the branch.
     const active=vault.phase==='drilling' || vault.phase==='jammed' || vault.phase==='fuse' || vault.phase==='open';
+    if(active && !vault.alarm && (tick>=alarmAt || vault.method==='charge'))soundAlarm(world,tick);
+    if(active && vault.alarm && tick>=nextEscalation){
+      nextEscalation=tick+escalateSeconds*30;
+      if([...crews].some(p=>p.life.hp && inBranch(p.state)))heat(world,'defeat',tick);
+    }
+    stepHostages(world,players,tick,active);
     for(const p of crews){
       const session=world.wanted?.session(p);
       if(players.get(p.id)!==p || !session){crews.delete(p);continue;}
@@ -146,6 +177,21 @@ export function createBank({damage}={}){
         clearBag(p);
       }
     }
+  }
+  function stepHostages(world,players,tick,active){
+    const loud=(active && vault.alarm) || state.phase==='alarm' || state.phase==='handoff';
+    if(!loud){
+      if(state.hostages!=='calm' && !active && state.phase!=='alarm' && state.phase!=='handoff' &&
+        (vault.phase==='sealed' || vault.phase==='locked'))state.hostages='calm';
+      return;
+    }
+    if(state.hostages==='calm'){state.hostages='down';lastWatched=tick;}
+    if(state.hostages!=='down' || tick%15)return;
+    for(const p of robbers){
+      if(players.get(p.id)!==p){robbers.delete(p);continue;}
+      if(p.life.hp && inBankLobby(p.state)){lastWatched=tick;return;}
+    }
+    if(tick-lastWatched>=hostageSeconds*30){state.hostages='fled';heat(world,'defeat',tick);}
   }
   function clearBag(p){delete p.heistBag;delete p.loot;carriers.delete(p);}
   function step(world,players,tick){
@@ -180,7 +226,7 @@ export function createBank({damage}={}){
     if(vault.phase!=='sealed' && vault.phase!=='drilling' && vault.phase!=='jammed')return false;
     if(Math.hypot(point.x-vaultDoorCenter.x,point.y-vaultDoorCenter.y,point.z-vaultDoorCenter.z)>1.6)return false;
     state.serial++;vault.loot=0;
-    blast(world,players,tick);setOpen(world,tick,'charge');
+    blast(world,players,tick);setOpen(world,tick,'charge');soundAlarm(world,tick);
     return true;
   }
   return {state,request,step,missile,

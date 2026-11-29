@@ -49,6 +49,9 @@ export function vaultWing(group,Batch){
   box(0x1f2629,-5.62,2.0,11.9,.04,.9,1.4);
   for(const [dv,dy] of [[-.35,.22],[.35,.22],[-.35,-.22],[.35,-.22]])box(0x2c3a3c,-5.59,2.0+dy,11.9+dv,.02,.38,.62);
   box(0x2a2e31,-4.55,vaultFloor+1.0,13.55,.5,.32,.04);
+  // Vault alarm panel beside the CCTV wall.
+  box(0x3b4144,-5.575,1.4,11.25,.03,.42,.3);
+  box(0xb8b8b0,-5.555,1.32,11.25,.012,.12,.2);
   // Loading dock: yellow kerb paint and a roller shutter housing.
   box(0xd6b54a,dockDoorU,vaultFloor+.006,bankSite.d-.9,1.6,.012,.1);
   box(0x5d6366,dockDoorU,3.3,bankSite.d-.32,1.7,.4,.3);
@@ -93,6 +96,8 @@ export function vaultWing(group,Batch){
   const lamp=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.02),new THREE.MeshBasicMaterial({color:0x33ff66}));
   lamp.position.set(.08,.08,-.44);drill.add(lamp);
   drill.visible=false;
+  const panelLed=new THREE.Mesh(new THREE.BoxGeometry(.012,.05,.05),new THREE.MeshBasicMaterial({color:0xffb030}));
+  panelLed.position.set(-5.552,1.52,11.25);group.add(panelLed);
   // Breaching charge: a putty block with a blinking detonator.
   const charge=new THREE.Group();charge.position.set(.2,vaultFloor+1.35,frameZ-.1);group.add(charge);
   charge.add(new THREE.Mesh(new THREE.BoxGeometry(.26,.16,.08),new THREE.MeshLambertMaterial({color:0xc9c0a0})));
@@ -149,7 +154,8 @@ export function vaultWing(group,Batch){
       lamp.material.color.setHex(Math.floor(clock*4)%2?0xff3020:0x401010);
       if(Math.random()<dt*3)vaultFx.smoke?.(new THREE.Vector3(bankSite.x-.34,vaultFloor+1.25,bankFront+frameZ-.35));
     }
-    charge.visible=phase==='fuse';
+    panelLed.material.color.setHex(vault?.alarm?(Math.floor(clock*4)%2?0xff3020:0x401010):vault?.silent?0x33ff66:0xffb030);
+  charge.visible=phase==='fuse';
     if(phase==='fuse')fuse.material.color.setHex(Math.floor(clock*(2+elapsed*2))%2?0xff2a1a:0x300806);
     if(lastPhase==='fuse' && phase==='open' && vaultFx.blast)vaultFx.blast(worldDoor);
     else if(lastPhase!=='open' && phase==='open' && blown && elapsed<1 && vaultFx.blast)vaultFx.blast(worldDoor);
