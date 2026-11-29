@@ -3,7 +3,7 @@ import {artScreen,villaWings,casaSlabs,casaWalls,casaFurniture,casaRails,casaRoo
 const teak=0xa87954,oak=0xc29b71,walnut=0x6e5040,linen=0xeae0cd,cream=0xe5ddc6;
 const sage=0x7b8d7f,olive=0x505e48,bronze=0x595647,clay=0xc28b6b;
 
-export function addCasaLuma({collection,box,masonry,pane,cyl,beam,leaf,railing,seat,trough}){
+export function addCasaLuma({collection,box,masonry,pane,cyl,beam,leaf,railing,seat,trough,glowCyl=cyl}){
   for(const p of casaSlabs){
     masonry(cream,p.x,(p.h+p.bottom)/2,p.z,p.w,p.h-p.bottom,p.d);
     if(p.level!=='ground')box(teak,p.x,p.bottom-.022,p.z,p.w-.08,.044,p.d-.08);
@@ -100,7 +100,7 @@ export function addCasaLuma({collection,box,masonry,pane,cyl,beam,leaf,railing,s
     [[-36.3,-13.7],[-387.1,-392.5,-397.9],3.81],
   ])for(const x of xs)for(const z of zs){
     cyl(bronze,x,y-.01,z,.23,.024);
-    cyl(linen,x,y-.026,z,.15,.016);
+    glowCyl(linen,x,y-.026,z,.15,.016);
   }
   // Commissioned art hangs on the gallery spine and the suite end walls.
   box(walnut,artScreen.x,(artScreen.bottom+artScreen.h)/2,artScreen.z,artScreen.w,artScreen.h-artScreen.bottom,artScreen.d);

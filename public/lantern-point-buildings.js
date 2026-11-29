@@ -12,6 +12,8 @@ import {addCasaLuma} from './casa-luma-view.js';
 import {furnishPalazzo} from './palazzo-mare-view.js';
 import * as THREE from 'three';
 import {alpineGlass} from './landscape.js';
+import {skyDarkness} from './road-lighting.js';
+import {dressEstates} from './estate-dressing.js';
 import {clubSalon,pools,clubColumns,loggiaColumns,shadeColumns,hedges,planters,berthing} from './lantern-buildings-layout.js';
 
 const floor=.80;
@@ -29,6 +31,11 @@ export function addLanternBuildings(scene,Batch,sky,refreshShadows){
   const box=(c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>main.add(cube,c,x,floor+y,z,w,h,d,rx,ry,rz);
   const cyl=(c,x,y,z,w,h,d=w)=>main.add(drum,c,x,floor+y,z,w,h,d);
   const leaf=(c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>main.add(sphere,c,x,floor+y,z,w,h,d,rx,ry,rz);
+  // Warm fixtures glow at dusk without real lights; cones fake their throw.
+  const glow=new Batch(),throws=new Batch(),cone=new THREE.CylinderGeometry(.16,.9,1,10,1,true);
+  const glowBox=(c,x,y,z,w,h,d)=>glow.add(cube,c,x,floor+y,z,w,h,d);
+  const glowCyl=(c,x,y,z,w,h,d=w)=>glow.add(drum,c,x,floor+y,z,w,h,d);
+  const uplight=(x,z,h)=>throws.add(cone,0xffcf8a,x,floor+h*.42,z,1,h*.84,1,Math.PI,0,0);
   const beam=(c,a,b,w,d=w)=>main.beam(c,[a[0],floor+a[1],a[2]],[b[0],floor+b[1],b[2]],w,d);
   function masonry(c,x,y,z,w,h,d){
     const uv=cube.attributes.uv.clone(),norm=cube.attributes.normal;
@@ -120,7 +127,7 @@ export function addLanternBuildings(scene,Batch,sky,refreshShadows){
     }
   }
   const collection=estateCollection(scene,Batch,refreshShadows);
-  addCasaLuma({collection,box,masonry,cyl,beam,leaf,railing,seat,trough,
+  addCasaLuma({collection,box,masonry,cyl,beam,leaf,railing,seat,trough,glowCyl,
     pane:(x,y,z,w,h,yaw)=>panes.add(paneKey(x,floor+y,z),()=>glass.add(plane,0x738e8b,x,floor+y,z,w,h,1,0,yaw)),
   });
   for(const p of skylights){
@@ -133,7 +140,7 @@ export function addLanternBuildings(scene,Batch,sky,refreshShadows){
   for(const x of [-32, -18])for(const z of [-390,-395])seat(x,z,0,x<-25?Math.PI/2:-Math.PI/2);
   // Successive limestone terraces open south. The arcade is a real cut-out
   // profile: the pedestrian loggia has headroom between its individual columns.
-  furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,
+  furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,glowCyl,
     sill:(p,draw)=>sillStone.add(p.sillPaneId,()=>sillTrim.add(p.sillPaneId,draw)),pane:(x,y,z,width,height,across)=>
     panes.add(paneKey(x,floor+y,z),()=>glass.add(plane,0x839c98,x,floor+y,z,width,height,1,0,across?0:Math.PI/2))});
   function archRow(x,z,count,spacing,r,h,base,depth){
@@ -253,6 +260,7 @@ export function addLanternBuildings(scene,Batch,sky,refreshShadows){
     const poly=new THREE.BufferGeometry().setFromPoints([a[0],middle,a[1],a[1],middle,a[2],a[1],middle,a[0],a[2],middle,a[1]]);
     poly.computeVertexNormals();main.add(poly,color,0,floor,0);poly.dispose();
   }
+  dressEstates({box,masonry,cyl,leaf,glowBox,glowCyl,uplight});
   const crowns=new Batch();
   for(const b of hedges){
     box(0x425e46,b.x,.36,b.z,b.w,.68,b.d);
@@ -305,11 +313,37 @@ export function addLanternBuildings(scene,Batch,sky,refreshShadows){
   for(const map of [stoneMap,waterMap]){map.wrapS=map.wrapT=THREE.RepeatWrapping;map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;}
   const trimMesh=main.mesh(scene,new THREE.MeshLambertMaterial({vertexColors:true}));trimMesh.userData.impactSurface='solid';
   const stoneMesh=stone.mesh(scene,new THREE.MeshStandardMaterial({map:stoneMap,vertexColors:true,roughness:.84}));stoneMesh.userData.impactSurface='solid';
-  const updateGlass=panes.bind(glass.mesh(scene,alpineGlass(sky,{transparent:true,opacity:.62,depthWrite:false,side:THREE.DoubleSide}),false));
-  water.mesh(scene,new THREE.MeshPhongMaterial({map:waterMap,vertexColors:true,shininess:90,specular:0xa6cac0,transparent:true,opacity:.46,depthWrite:false}),false);
-  for(const g of [cube,plane,drum,sphere,pot,ripples])g.dispose();
+  const glassMaterial=alpineGlass(sky,{transparent:true,opacity:.62,depthWrite:false,side:THREE.DoubleSide});
+  // After dark the sky reflection fades and window glass (linear red under .26, not the paler
+  // railing panes) takes on a warm lamplit tone from the rooms behind it.
+  const reflect=glassMaterial.onBeforeCompile;
+  glassMaterial.onBeforeCompile=(shader,renderer)=>{
+    reflect(shader,renderer);
+    shader.uniforms.estateNight=skyDarkness;
+    shader.fragmentShader='uniform float estateNight;\n'+shader.fragmentShader
+      .replace('vec3 skyReflection=texture2D(alpineSky,uv).rgb;','vec3 skyReflection=texture2D(alpineSky,uv).rgb*(1.-.82*estateNight);')
+      .replace('outgoingLight=mix(outgoingLight,skyReflection,.26+.57*grazing*grazing);',
+        'outgoingLight=mix(outgoingLight,skyReflection,.26+.57*grazing*grazing);\n outgoingLight=mix(outgoingLight,vec3(.92,.62,.34),estateNight*.42*step(vColor.r,.26));');
+  };
+  const updateGlass=panes.bind(glass.mesh(scene,glassMaterial,false));
+  const poolMaterial=new THREE.MeshPhongMaterial({map:waterMap,vertexColors:true,shininess:90,specular:0xa6cac0,transparent:true,opacity:.46,depthWrite:false,emissive:0x2fb7c4,emissiveIntensity:0});
+  water.mesh(scene,poolMaterial,false);
+  const lampMaterial=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0xffc277,emissiveIntensity:0});
+  glow.mesh(scene,lampMaterial,false).name='Estate lamp glow';
+  const throwMaterial=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+  const throwMesh=throws.mesh(scene,throwMaterial,false);throwMesh.name='Estate uplight throw';throwMesh.receiveShadow=false;
+  let dusk=-1;
+  const updateNight=()=>{
+    const dark=skyDarkness.value;
+    if(dark===dusk)return;
+    dusk=dark;
+    lampMaterial.emissiveIntensity=.04+1.5*dark;
+    poolMaterial.emissiveIntensity=.55*dark;
+    throwMaterial.opacity=.16*dark;throwMesh.visible=dark>.05;
+  };
+  for(const g of [cube,plane,drum,sphere,pot,ripples,cone])g.dispose();
   const updateSafes=addEstateSafes(scene,Batch);
   const updateCollection=collection.finish();
   const updateStone=sillStone.bind(stoneMesh),updateTrim=sillTrim.bind(trimMesh);
-  return doors=>{updateSafes(doors);updateCollection(doors);updateGlass(doors?.brokenPanes);updateStone(doors?.brokenSills);updateTrim(doors?.brokenSills);};
+  return doors=>{updateNight();updateSafes(doors);updateCollection(doors);updateGlass(doors?.brokenPanes);updateStone(doors?.brokenSills);updateTrim(doors?.brokenSills);};
 }
