@@ -1,5 +1,8 @@
 import {sinkingHull} from './sinking-hull.js';
 import {wakeTrail} from './boat-wake-view.js';
+import {hullStrips} from './hull-skin.js';
+import {hullFoam} from './hull-waterline-view.js';
+import {MAP} from './world.js';
 import * as THREE from 'three';
 import { helmCushion, helmWheel, patrolFleet } from './patrol-boats.js';
 import { turretView } from './mount-view.js';
@@ -48,11 +51,7 @@ function hull(batch){
     g.computeVertexNormals();batch.add(g,tint,0,0,0);g.dispose();
   }
   const rings=stations.map(section);
-  for(let j=1;j<rings.length;j++) {
-    const a=rings[j-1],b=rings[j];
-    for(let i=0;i<6;i++)plate(a[i],a[i+1],b[i+1],b[i],i===0||i===5?0x556767:0x324849);
-    plate(a[6],a[0],b[0],b[6],0x878c7b);
-  }
+  hullStrips(batch,rings,[...[0,1,2,3,4,5].map(i=>[i,i+1,i===0||i===5?0x556767:0x324849]),[6,0,0x878c7b]]);
   const rear=rings.at(-1);
   for(let k=0;k<3;k++)plate(rear[k],rear[k+1],rear[5-k],rear[6-k],0x52615d);
 }
@@ -162,11 +161,13 @@ export function patrolBoatView(scene,Batch,material) {
   const views=patrolFleet().map(site=>({
     id:site.id,...buildBoat(scene,Batch,material,site.id),
     turret:turretView(scene,'boat',Batch,material),wake:wakeTrail(scene),
+    foam:hullFoam(scene,{beam:.9,bow:-2.5,stern:2.2,top:10}),
   }));
   return (boats,dt,local)=>{
     for(const view of views){
       const boat=boats?.find(b=>b.id===view.id);
       view.root.visible=!!boat;
+      view.foam(boat,dt,MAP.waterY);
       if(!boat) continue;
       view.setWrecked(boat.wrecked);
       const sink=sinkingHull(boat,3.55);
