@@ -23,6 +23,11 @@ export const planters=[[-40,-386],[-10,-386],[-40,-398],[-10,-398],[11,-382.5],[
 export const berthing={landing:{west:62.2,east:67,north:-382,south:-370},lip:{west:67,east:68.05,north:-376.8,south:-372.2},gangway:{x:66.38,z:-374.5}};
 export const clubRoof=volume('club-loggia',25,-390.3,26.7,11.1,4.18,3.88);
 export const loggiaRoof=mareLoggiaRoof;
-export const estateBarriers=[...mareBarriers,...clubColumns,...loggiaColumns,...shadeColumns,...hedges,...planters,clubRoof,
+// Lantern-topped gate piers at each estate's entrance and a row of Italian
+// cypress on Palazzo Mare's north lawn. Both stand outside the ruin masks.
+export const estatePiers=[[-33.0,-380.0],[-17.0,-380.0],[35.25,-425.3],[39.75,-425.3]]
+  .map(([x,z])=>({x,z,w:.62,d:.62,h:1.45}));
+export const cypresses=[16,22,28,34].map((x,i)=>({x,z:-455.6,h:7.4+(i%2)*.9,w:.3,d:.3}));
+export const estateBarriers=[...mareBarriers,...estatePiers.map(p=>({...p,h:2.15})),...cypresses.map(t=>({...t,h:3})),...clubColumns,...loggiaColumns,...shadeColumns,...hedges,...planters,clubRoof,
   volume('luma-tablet',-12.9,-378.9,3.12,.58,1.34),volume('mare-tablet',37.5,-425.3,3.12,.58,1.34),
   volume('garden-sculpture',-25,-443,1.6,2.4,3.7)];

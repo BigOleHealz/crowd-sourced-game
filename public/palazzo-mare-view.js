@@ -3,7 +3,7 @@ import {mareUpper,mareParts,mareFurniture,mareGuards} from './palazzo-mare.js';
 
 const stone=0xd6c3a0,ivory=0xf1e5ca,walnut=0x80543d,teak=0xad805c,bronze=0x675240;
 const brass=0xbd955d,green=0x466e66,blue=0x50657b,linen=0xdfcfb3;
-export function furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,pane,sill=(p,draw)=>draw()}){
+export function furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,pane,glowCyl=cyl,sill=(p,draw)=>draw()}){
   for(const p of mareParts){
     const {x,z,w,d,bottom,h,kind}=p;
     const mid=(h+bottom)/2,height=h-bottom,across=w>d;
@@ -46,7 +46,7 @@ export function furnishPalazzo({collection,scene,box,masonry,cyl,beam,leaf,pane,
   collection.carpet('mare',27.05,7.9,-447.75,4.8,4.35,0x9c887b,0xe7d0ac);
   function lamp(x,y,z){
     cyl(brass,x,y+.043,z,.30,.086);cyl(bronze,x,y+.29,z,.06,.52);
-    cyl(0xf2d4a0,x,y+.54,z,.40,.32);cyl(brass,x,y+.714,z,.09,.036);
+    glowCyl(0xf2d4a0,x,y+.54,z,.40,.32);cyl(brass,x,y+.714,z,.09,.036);
   }
   for(const p of mareFurniture){
     if(p.kind==='console' && p.bottom<1)collection.objets('mare',p,'turntable');
