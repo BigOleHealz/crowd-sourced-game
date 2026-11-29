@@ -1,5 +1,7 @@
-// Bake the five credited Rocketbox engine-tier GLBs onto the Pinewatch rig.
-// macOS: node tools/fit-civilian-scans.mjs /path/to/source-directory
+// Bake the credited Rocketbox engine-tier GLBs onto the Pinewatch rig.
+// node tools/fit-civilian-scans.mjs /path/to/source-directory [first-number]
+// Uses sips on macOS and ImageMagick convert elsewhere. Pass a first number
+// (e.g. 6) to rebuild only civilian-6 onward.
 // Input names may be <id>.glb or <id>.engine.glb. See public/civilians/SOURCES.txt.
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -15,10 +17,19 @@ const sources = [
   ['male-adult-09', '96b3743e004eccffaf5af7719c44c0526be7f5bebd6fa74059b4144221faaa07'],
   ['business-female-04', '4453c878718b1a311e767b983969b93068f2e190a2daecd65c35953f508b8d18'],
   ['male-adult-05', '16b4b2bb6d2ef71c2dd326ff424e9a7daaa7a34bcb9de059d356f65d68cac937'],
-  ['female-adult-11', '2a9394c7e42f68b162d820d3c6cc8a7ac65997c25cf7491893ea9a924807b9c7']
+  ['female-adult-11', '2a9394c7e42f68b162d820d3c6cc8a7ac65997c25cf7491893ea9a924807b9c7'],
+  // Uniformed and role-specific people (civilian-6 onward).
+  ['police-male-03', '28083b62d9630fc6708883910911522f52075eef96b58619374acfa229421041'],
+  ['security-female-01', 'f49b5c4dd03dfd2b4f2a818df62199c6439d33d2fd87a4d099fbbd753a20f4e1'],
+  ['business-female-01', '4081655ea64a0d07b439dda4996d1a5000122b73064217bfdccc28f23babdf0a'],
+  ['business-male-01', '69a2a31535981e441cb692cfe2db82816b317cab75fea1f811ebbdda6dd18cd2'],
+  ['female-adult-05', 'face41e20c04cd0f2af8e03d73c8b7f1750ce2be70e99227729a2bf1d4cc69a4'],
+  ['female-adult-07', 'fbd98fd26f5a99af42e9ba04532d0eee41567efc5de6451c452fe718136aa3e5'],
+  ['female-adult-13', '75d2ea26d4ae00de890fb0d88e7b1266998d546e260c7b4df7398ecb74bf302f']
 ];
 const sourceDirectory = process.argv[2];
-if (!sourceDirectory) throw new Error('Supply the directory containing the five engine GLBs.');
+if (!sourceDirectory) throw new Error('Supply the directory containing the engine GLBs.');
+const firstNumber = Number(process.argv[3] ?? 1);
 const outputDirectory = fileURLToPath(new URL('../public/civilians/', import.meta.url));
 const formats = {5121: Uint8Array, 5123: Uint16Array, 5126: Float32Array};
 const widths = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16};
@@ -211,7 +222,9 @@ function convert(id, digest, output, temp) {
     writeFileSync(source, view(original.bufferView));
     const args = ['-Z', masked ? '512' : '1024', '-s', 'format', format];
     if (!masked) args.push('-s', 'formatOptions', '82');
-    execFileSync('sips', [...args, source, '--out', resized], {stdio: 'pipe'});
+    if (process.platform === 'darwin') execFileSync('sips', [...args, source, '--out', resized], {stdio: 'pipe'});
+    else execFileSync('convert', [source, '-resize', (masked ? '512' : '1024') + 'x' + (masked ? '512' : '1024') + '>',
+      ...(masked ? [] : ['-quality', '82']), resized], {stdio: 'pipe'});
     base.index = textures.length;
     textures.push({source: images.length});
     images.push({bufferView: writer.append(readFileSync(resized)), mimeType: 'image/' + format});
@@ -230,7 +243,9 @@ function convert(id, digest, output, temp) {
 mkdirSync(outputDirectory, {recursive: true});
 const temp = mkdtempSync(join(tmpdir(), 'pinewatch-civilians-'));
 try {
-  sources.forEach(([id, digest], i) => convert(id, digest, join(outputDirectory, 'civilian-' + (i + 1) + '.glb'), temp));
+  sources.forEach(([id, digest], i) => {
+    if (i + 1 >= firstNumber) convert(id, digest, join(outputDirectory, 'civilian-' + (i + 1) + '.glb'), temp);
+  });
 } finally {
   rmSync(temp, {recursive: true, force: true});
 }
