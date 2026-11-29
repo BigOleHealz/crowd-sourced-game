@@ -1,5 +1,5 @@
 import {fuelStop} from './fire-sites.js';
-import {homeById} from './residential-sites.js';
+import {homeById,houseAtPoint} from './residential-sites.js';
 import {ramHouse} from './residential-falls.js';
 import {shadeSpots,stations} from './beach-layout.js';
 import {beachHut} from './harbor-key-structures.js';
@@ -10,10 +10,17 @@ import {fellTree} from './tree-fall.js';
 import {beachSigns,trailMarkers} from './scenery-layout.js';
 
 const sites=new Map([[fuelStop.id,{...fuelStop,kind:'station',duration:450}]]);
-for(const id of ['harbor-0','harbor-2','harbor-3']){
+// Timber-clad houses go up in 11 s; stucco and the market halls smoulder
+// longer before their roofs give way (durations are feel guesses).
+for(const id of ['harbor-0','harbor-1','harbor-2','harbor-3','harbor-market-0','harbor-market-1']){
   const b=homeById(id).parts[0];
-  sites.set(id,{id,kind:'house',x:b.x,z:b.z,w:b.w,d:b.d,duration:330});
+  const timber=['clapboard','batten'].includes(b.finish);
+  sites.set(id,{id,kind:'house',x:b.x,z:b.z,w:b.w,d:b.d,duration:timber?330:480});
 }
+const houseSites=[...sites.values()].filter(s=>s.kind==='house');
+// Gap between two footprints; flames jump to a house within this distance.
+const spreadGap=8;
+const gap=(a,b)=>Math.max(Math.abs(a.x-b.x)-(a.w+b.w)/2,Math.abs(a.z-b.z)-(a.d+b.d)/2);
 for(const {number:id,x,z} of stations)sites.set(id,{id,x,z,kind:'wood',duration:180});
 for(const [i,{x,z}] of shadeSpots.entries()){
   const id='parasol-'+i;
@@ -58,6 +65,11 @@ export function burnableContact(hit,at){
   if(sites.has(tagged))return tagged;
   // The wood-clad face begins above the house's stone foundation.
   if(hit.hitKind==='scenery' && at.y>1.18 && hit.target?.fireHome)return hit.target.fireHome;
+  // Shopfront glass or trim on a Harbor building still lets flame reach the frame.
+  if((hit.hitKind==='scenery' || hit.hitKind==='glass') && at.y>1.18){
+    const home=houseAtPoint(at.x,at.z,.3);
+    if(home && sites.get(home.id)?.kind==='house')return home.id;
+  }
   if(hit.hitKind==='scenery' && !hit.target)for(const deck of decks){
     if(Math.abs(at.x-deck.x)>deck.w/2 || Math.abs(at.z-deck.z)>deck.d/2)continue;
     const height=deck.y??dockHeight(at.x,at.z);
@@ -84,6 +96,14 @@ export function stepDistrictFires(doors,tick,rules){
     if(age<s.duration && !doors.houseRuins?.[id] && doors.beachWood?.[id]==null && doors.posts?.[id]!==0 &&
       !(s.kind==='tree' && doors.fallenTrees?.[s.tree.treeId])){
       f.level=Math.max(1,Math.min(3,1+Math.floor(age*3/s.duration)));
+      // A fully involved house throws embers onto a close neighbour once.
+      if(s.kind==='house' && f.level===3 && !f.spread){
+        f.spread=true;
+        for(const n of houseSites)if(n!==s && gap(s,n)<spreadGap){
+          const x=Math.max(n.x-n.w/2,Math.min(n.x+n.w/2,s.x)),z=Math.max(n.z-n.d/2,Math.min(n.z+n.d/2,s.z));
+          hitFireSite(doors,n.id,{x,y:f.y,z},tick,true,f.team);
+        }
+      }
       continue;
     }
     if(s.kind==='house' && ramHouse(doors,id,f.x,f.z,s.x-f.x,s.z-f.z))

@@ -357,7 +357,10 @@ function readyToFire(player, weapon, tick) {
   return !(tick < player.fireReady);
 }
 
-export function fire(world, player, input, tick, players, npcs) {
+// `at` is where the player stood when the trigger input was sampled. The
+// client traces its crosshair from that pre-movement position, so firing from
+// the post-step state would offset every moving shot by one tick of travel.
+export function fire(world, player, input, tick, players, npcs, at=player.state) {
   if (player.holstered || player.releaseSwimTrigger || player.state.swimming || world.yacht?.driver===player.id || player.life.hp === 0 || helicopterKinds.some(kind=>world[kind]?.pilot===player.id) || jetKinds.some(kind=>world[kind]?.pilot===player.id) || drivenRoad(world,player.id)) return;
   if (!readyToFire(player, player.weapon, tick)) return;
   const melee=meleeItems[player.weapon];
@@ -372,7 +375,7 @@ export function fire(world, player, input, tick, players, npcs) {
   const spec=player.weapon===6 ? arcadeMolotov : player.weapon===5 ? flameProjector : player.weapon===4 ? launcherSpec : firearmSpecs[player.weapon];
   if(!spec || !spendRound(player,player.weapon,tick))return;
   player.fireReady=tick+spec.cooldown;
-  const from={x:player.state.x,y:player.state.y+stanceMuzzleHeight(player.state),z:player.state.z};
+  const from={x:at.x,y:at.y+stanceMuzzleHeight(at),z:at.z};
   if(player.weapon===6){
     throwCapsule(world,nextShotId++,player,from,input,tick);
     return;
@@ -693,6 +696,8 @@ export function advanceMissiles(world,players,npcs,tick) {
       const breach=breachHarborHouse(world.doors,hit.to,direction);
       if(breach)for(const id of breach.cells)
         world.rules?.damageProperty(scoreAtLaunch.get(m)?.team,hit.to,'wall:'+id,'Wall section',5_000);
+      // The blast sets a struck Harbor building alight.
+      if(breach && !breach.collapsed)hitFireSite(world.doors,breach.home,hit.to,tick,true,scoreAtLaunch.get(m)?.team);
     }
     if(CITY && (hit.blocked || hit.hitKind==='glass') && breachEstate(world.doors,hit.to)){
       world.rules?.damageProperty(scoreAtLaunch.get(m)?.team,hit.to,'wall:'+world.doors.estateBreaches.at(-1),'Estate wall',250_000);

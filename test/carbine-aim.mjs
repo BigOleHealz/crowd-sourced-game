@@ -29,4 +29,12 @@ for(const [yaw,pitch] of [[0,0],[.48,.2],[-1.2,-.35],[2.6,.6]]) {
     near(round.vz/speed,-Math.cos(yaw)*Math.cos(pitch));
   }
 }
+{
+  // The server steps movement before firing. A round must still leave from
+  // where the shooter stood when the client traced the crosshair.
+  const world=newExpedition();
+  const player={id:1,weapon:1,state:{x:3,y:180,z:-2},life:newLife(0,false),fireReady:0};
+  fire(world,player,{aimYaw:0,aimPitch:0},1,new Map([[1,player]]),[],{x:2.75,y:180,z:-2});
+  near(world.bullets[0].x,2.75);
+}
 console.log('PASS both sighted rifles follow the current center-view ray and on-foot shots prefer the fresh trace.');
