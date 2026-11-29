@@ -20,20 +20,27 @@ if(!process.env.RESIDENTIAL_TEST_MAP){
       const top=furnishedFloorTop(p.b,item.x,item.z,0,floor+.1,{});
       assert(Math.abs(top-floor-item.h)<.00001,p.name+' '+item.kind+' uses visible collision dimensions');
     }
-    assert(model.furnishings.some(item=>item.kind==='art'));
-    assert(model.furnishings.some(item=>item.kind==='pendant'));
+    assert(model.furnishings.some(item=>item.kind==='art'),p.name+' art');
+    assert(model.furnishings.some(item=>item.kind==='pendant' || item.kind==='lightPanel'),p.name+' ceiling lights');
     layouts++;
   }
   if(CITY){
     const residential=interiorPlans.filter(p=>p.levels[0]?.residential);
     assert.equal(residential.filter(p=>p.home?.startsWith('harbor-')).length,4);
-    assert.equal(residential.filter(p=>!p.home).length,9);
+    assert.equal(residential.filter(p=>!p.home).length,10);
     assert.equal(residential.filter(p=>p.b.resortWing).length,0);
-    assert(!interiorPlans.find(p=>p.name==='Hotel Maravela').levels[0].residential);
+    const hotel=interiorPlans.find(p=>p.name==='Hotel Maravela');
+    assert(hotel.levels.every(l=>l.residential.program==='hotel'),'Maravela floors are hotel suites');
+    assert(hotel.levels.every(l=>!l.parts.some(q=>q.kind==='bed')),'suites replace the placeholder beds');
+    const programs=new Set(),plans=new Set();
     assert.equal(new Set(residential.filter(p=>p.home).map(p=>p.levels[0].residential.profile)).size,4);
     for(const p of residential)for(const l of p.levels){
-      const roles=new Set(l.residential.furnishings.map(item=>item.kind));
-      for(const role of ['sofa','dining','bed'])assert(roles.has(role),p.name+' '+role);
+      const kinds=new Set(l.residential.furnishings.map(item=>item.kind)),program=l.residential.program??'home';
+      const needs={home:['sofa','dining','bed'],apartment:['sofa','dining','bed','floorLamp'],office:['officeDesk','officeChair','monitor'],hotel:['bed','nightstand','tv','desk']}[program];
+      for(const kind of needs)assert(kinds.has(kind),p.name+' floor '+l.n+' '+kind);
+      programs.add(program);
+      if(!p.home)plans.add(p.name+l.residential.roles.join());
+      if(program==='apartment')assert(kinds.has('counter') || kinds.has('books'),p.name+' kitchen or shelving');
       verify(l.residential,p,l.rooms,l.y);
       const doors={};
       for(const door of l.doors){
@@ -44,6 +51,8 @@ if(!process.env.RESIDENTIAL_TEST_MAP){
         }
       }
     }
+    for(const program of ['apartment','office','hotel'])assert(programs.has(program),program+' floors exist');
+    assert(plans.size>=20,'tower floor plans vary from floor to floor');
   }else{
     const homes=interiorPlans.filter(p=>p.residential);
     assert.equal(homes.length,2);
